@@ -1,0 +1,43 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: anafarg
+
+build:
+  platforms:
+    - linux/amd64
+  local:
+    push: true
+    useDockerCLI: true
+    useBuildkit: true
+  tagPolicy:
+    inputDigest: {}
+  artifacts:
+    - image: anafarg
+      context: .
+      docker:
+        dockerfile: Dockerfile
+        cliFlags:
+          - --output=type=image,oci-mediatypes=true
+          - --provenance=false
+          - --sbom=false
+
+manifests:
+  helm:
+    releases:
+      - name: anafarg
+        chartPath: chart
+        skipBuildDependencies: true
+        valuesFiles:
+          - chart/values.ee-west-2.yaml
+        setValues:
+          imageRegistry: ""
+        setValueTemplates:
+          image: "{{.IMAGE_FULLY_QUALIFIED_anafarg}}"
+
+deploy:
+  kubectl:
+    flags:
+      # Keep labeled chart resources when Skaffold cleans up.
+      delete:
+        - --selector=skaffold.dev/keep!=true

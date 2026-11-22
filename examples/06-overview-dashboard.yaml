@@ -1,0 +1,57 @@
+# Platform overview: layout only. Every leaf references a Chart from 05.
+# Grafana grid widths map to row weights (12+12 → 1:1, 16+8 → 2:1, 24 → full).
+---
+apiVersion: dashboards.anafarg.io/v1alpha1
+kind: Dashboard
+metadata:
+  name: overview
+  namespace: monitoring
+spec:
+  title: Overview
+  dataSourceRef: platform    # default for inline charts; chartRefs carry their own
+  access:
+    mode: authenticated
+  time:
+    range: 1h
+    updateInterval: 30s
+  # Applies to every referenced chart whose series carry `region` before
+  # aggregation. A chart that already pins region with `match` fails validation.
+  variables:
+  - label: region
+    required: false
+  layout:
+    stack:
+    - row:
+        children:
+        - {id: firing-alerts, chartRef: firing-alerts, weight: 2}
+        - {id: agent-tasks, chartRef: agent-tasks, weight: 1}
+    - row:
+        children:
+        - {id: node-cpu, chartRef: node-cpu}
+        - {id: top-pods-cpu, chartRef: top-pods-cpu}
+    - row:
+        children:
+        - {id: node-memory, chartRef: node-memory}
+        - {id: top-pods-memory, chartRef: top-pods-memory}
+    - row:
+        children:
+        - {id: nvme-throughput, chartRef: nvme-throughput}
+        - {id: fullest-volumes, chartRef: fullest-volumes}
+    - row:
+        children:
+        - {id: nvme-iops, chartRef: nvme-iops}
+        - {id: nvme-tbw, chartRef: nvme-tbw}
+    - row:
+        children:
+        - {id: spindle-throughput, chartRef: spindle-throughput}
+        - {id: spindle-iops, chartRef: spindle-iops}
+    - {id: ephemeral-storage, chartRef: ephemeral-storage}
+    - row:
+        children:
+        - {id: lvm-free, chartRef: lvm-free}
+        - {id: minio-quota, chartRef: minio-quota}
+    - row:
+        children:
+        - {id: minio-in, chartRef: minio-in}
+        - {id: minio-out, chartRef: minio-out}
+    - {id: temperatures, chartRef: temperatures, height: 336}

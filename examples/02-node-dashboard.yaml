@@ -1,0 +1,89 @@
+# Platform dashboard composed purely from discovered charts.
+#
+# A chart leaf names a discovered family by scrape job + metric name, exactly
+# as the discovery catalog lists it. The chart type follows from discovery:
+#   rate     counter → per-second rate line (_seconds_total → utilization %)
+#   line     gauge / sampled value
+#   heatmap  classic or native histogram → bucket observation rates
+#   state    documented numeric or one-hot state → timeline
+#   info     metadata table
+# `type` is an optional assertion: if discovery later infers a different type,
+# or the family disappears, only that panel fails with a visible reason.
+---
+apiVersion: dashboards.anafarg.io/v1alpha1
+kind: Dashboard
+metadata:
+  name: node-health
+  namespace: monitoring
+spec:
+  title: Node health
+  dataSourceRef: platform
+  access:
+    mode: authenticated
+  time:
+    range: 6h
+    updateInterval: 15s
+  # Variables bind discovery filter labels (cluster, region, node, instance,
+  # namespace, pod, container). Values come from label discovery for the jobs
+  # on this dashboard. A variable applies to every chart whose series carry
+  # that label; panels without it show an "unfiltered by node" badge.
+  variables:
+  - label: instance
+    required: false        # unset → no matcher; charts keep the top-12 series
+  layout:
+    stack:
+    - id: cpu
+      height: 320
+      chart:
+        metric: {job: monitoring/node-exporter, name: node_cpu_seconds_total, type: rate}
+    - row:
+        children:
+        - id: load
+          weight: 1
+          chart:
+            metric: {job: monitoring/node-exporter, name: node_load1, type: line}
+        - id: memory
+          weight: 1
+          chart:
+            metric: {job: monitoring/node-exporter, name: node_memory_MemAvailable_bytes, type: line}
+            title: Available memory
+    - row:
+        children:
+        - id: rx
+          chart:
+            metric: {job: monitoring/node-exporter, name: node_network_receive_bytes_total, type: rate}
+        - id: tx
+          chart:
+            metric: {job: monitoring/node-exporter, name: node_network_transmit_bytes_total, type: rate}
+    # SMART raw values are split per attribute by discovery; the bracketed
+    # attribute is part of the discovered name.
+    - id: disk-temperature
+      chart:
+        metric: {job: monitoring/node-exporter, name: "smartmon_attr_raw_value[temperature_celsius]", type: line}
+        # Info enrichment pins a join that discovery suggested. Keys and labels
+        # are assertions: if the live join no longer validates (ambiguous,
+        # different keys, stale info), the chart renders unenriched with a
+        # warning instead of guessing.
+        enrich:
+          info: smartmon_device_info
+          keys: [job, instance, device]
+          labels: [device_model, serial_number, firmware_version]
+    # Exporter-specific normalization (NVMe data units → bytes) is part of the
+    # discovered chart, not dashboard configuration.
+    - id: nvme-writes
+      chart:
+        metric: {job: monitoring/node-exporter, name: nvme_data_units_written_total, type: rate}
+    - id: kernel
+      height: 200
+      chart:
+        metric: {job: monitoring/node-exporter, name: node_uname_info, type: info}
+    # Catalog expansion stacks every matching discovered chart as a wrapping
+    # row, sorted by name. Unsupported families are skipped and listed in the
+    # dashboard's "not shown" section; `limit` bounds the panel count.
+    - id: pressure
+      catalog:
+        job: monitoring/node-exporter
+        include: ["node_pressure_*"]
+        types: [rate]
+        minWidth: 360
+        limit: 8

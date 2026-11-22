@@ -1,0 +1,39 @@
+{{- if .Values.oidc.enabled }}
+apiVersion: codemowers.cloud/v1
+kind: OIDCClient
+metadata:
+  name: {{ include "anafarg.name" . }}
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+spec:
+  displayName: {{ .Values.oidc.displayName | quote }}
+  applicationType: web
+  grantTypes:
+    - authorization_code
+  responseTypes:
+    - code
+  tokenEndpointAuthMethod: client_secret_basic
+  pkce: true
+  availableScopes:
+    - openid
+    - profile
+    - email
+  availableScopesDelimiter: " "
+  {{- if .Values.oidc.useIngressRef }}
+  {{- if not .Values.ingress.enabled }}
+  {{- fail "oidc.useIngressRef requires ingress.enabled" }}
+  {{- end }}
+  ingressRef:
+    name: {{ include "anafarg.name" . }}
+  redirectPaths:
+    - /auth/callback
+  {{- else }}
+  uri: {{ include "anafarg.uri" . | quote }}
+  redirectUris:
+    - {{ printf "%s/auth/callback" (include "anafarg.uri" .) | quote }}
+  {{- end }}
+  {{- with .Values.oidc.allowedGroups }}
+  allowedGroups:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

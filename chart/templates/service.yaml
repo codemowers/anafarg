@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "anafarg.name" . }}
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "anafarg.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8787
+      targetPort: http

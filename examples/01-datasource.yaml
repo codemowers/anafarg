@@ -1,0 +1,78 @@
+# A DataSource is the only input to discovery. Anafarg discovers metric
+# families per scrape job and fixes one chart type per family.
+#
+# The DataSource does not decide who sees what. Every selector is authorized
+# per viewer through `get` on the PodMonitor/ServiceMonitor/Probe/ScrapeConfig
+# that scrapes its job (see 04-rbac.yaml), so one source serves platform and
+# tenant dashboards alike.
+---
+apiVersion: dashboards.anafarg.io/v1alpha1
+kind: DataSource
+metadata:
+  name: platform
+  namespace: monitoring
+spec:
+  prometheus:
+    url: http://prometheus-operated.monitoring.svc:9090
+    # Prometheus CR whose scrape pools map jobs to monitors.
+    resourceRef:
+      name: prometheus
+      namespace: monitoring
+  discovery:
+    refreshInterval: 5m
+  # Query-time relabeling for exporters whose ServiceMonitor cannot be fixed.
+  # Rules describe the data, not one chart: discovery, label variables, joins
+  # and every chart on this source see the derived labels. Each rule compiles
+  # to label_replace around the selector, before rate/aggregation. Rules may
+  # not write scope labels (namespace, cluster, region) or job/instance.
+  relabel:
+  # node-exporter scraped by host FQDN: node=worker-1 from worker-1.example.com.
+  - job: monitoring/node-exporter
+    targetLabel: node
+    sourceLabel: instance
+    regex: "([a-z][a-z0-9-]*)\\..*"
+    onlyIfMissing: true      # keep a node label that relabeling already set
+  # smartmon textfile collector reports /dev/sda; node_disk_* reports sda.
+  - job: monitoring/node-exporter
+    metrics: ["smartmon_*"]
+    targetLabel: device
+    sourceLabel: device
+    regex: "/dev/(.*)"
+  # Block devices are namespaces (nvme0n1); node_nvme_info describes the
+  # controller (nvme0). Derive the controller instead of rewriting device.
+  - job: monitoring/node-exporter
+    metrics: ["node_disk_*"]
+    targetLabel: controller
+    sourceLabel: device
+    regex: "(nvme[0-9]+)n[0-9]+"
+  - job: monitoring/node-exporter
+    metrics: ["node_nvme_info"]
+    targetLabel: controller
+    sourceLabel: device
+    regex: "(.*)"
+  limits:
+    maxRange: 7d
+    timeout: 20s
+---
+# Data sources are namespace-local references, so the tenant namespace has
+# its own. It may publish dashboards through a dedicated query identity.
+apiVersion: dashboards.anafarg.io/v1alpha1
+kind: DataSource
+metadata:
+  name: platform
+  namespace: shop
+spec:
+  prometheus:
+    url: http://prometheus-operated.monitoring.svc:9090
+    resourceRef:
+      name: prometheus
+      namespace: monitoring
+  discovery:
+    refreshInterval: 5m
+  limits:
+    maxRange: 2d
+    timeout: 20s
+  publication:
+    allowPublic: true
+    queryServiceAccountRef:
+      name: dashboard-public

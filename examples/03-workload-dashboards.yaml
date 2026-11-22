@@ -1,0 +1,97 @@
+# Tenant dashboards in namespace `shop`. Viewers see panels whose monitors
+# they may get: PodMonitor shop/api for the app, platform exporters for the rest.
+---
+apiVersion: dashboards.anafarg.io/v1alpha1
+kind: Dashboard
+metadata:
+  name: shop-overview
+  namespace: shop
+spec:
+  title: Shop workloads
+  dataSourceRef: platform
+  access:
+    mode: authenticated
+  time:
+    range: 1h
+    updateInterval: 15s
+  variables:
+  - label: pod
+    required: false
+  - label: container
+    required: false
+  layout:
+    stack:
+    - row:
+        children:
+        - id: cpu
+          weight: 2
+          minWidth: 480
+          chart:
+            metric: {job: kubelet, name: container_cpu_usage_seconds_total, type: rate}
+        - id: memory
+          weight: 1
+          minWidth: 320
+          chart:
+            metric: {job: kubelet, name: container_memory_working_set_bytes, type: line}
+    # Documented numeric state: -1/0/1 decoded to named cAdvisor health states.
+    - id: health
+      height: 200
+      chart:
+        metric: {job: kubelet, name: container_health_state, type: state}
+    # One-hot state with info enrichment from the same exporter job.
+    - id: phase
+      height: 240
+      chart:
+        metric: {job: kube-state-metrics, name: kube_pod_status_phase, type: state}
+        enrich:
+          info: kube_pod_info
+          labels: [created_by_kind, created_by_name]
+    - row:
+        children:
+        - id: latency
+          weight: 2
+          minWidth: 480
+          height: 320
+          chart:
+            metric: {job: shop/api, name: http_request_duration_seconds, type: heatmap}
+        - id: requests
+          weight: 1
+          minWidth: 320
+          chart:
+            metric: {job: shop/api, name: http_requests_total, type: rate}
+    # Everything else the application exports, without listing each family.
+    - id: app-metrics
+      catalog:
+        job: shop/api
+        include: ["shop_*"]
+        types: [rate, line, heatmap, state]
+        limit: 12
+---
+# Public status page. Publication uses the DataSource's dashboard-public query
+# identity, never the visitor's or the backend's grants.
+apiVersion: dashboards.anafarg.io/v1alpha1
+kind: Dashboard
+metadata:
+  name: shop-status
+  namespace: shop
+spec:
+  title: Shop status
+  dataSourceRef: platform
+  access:
+    mode: public
+  time:
+    range: 6h
+    updateInterval: 30s
+  layout:
+    stack:
+    - id: requests
+      chart:
+        metric: {job: shop/api, name: http_requests_total, type: rate}
+        match:
+          container: api
+    - id: latency
+      height: 320
+      chart:
+        metric: {job: shop/api, name: http_request_duration_seconds, type: heatmap}
+        match:
+          container: api

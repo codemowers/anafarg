@@ -1,0 +1,34 @@
+# Skaffold supplies the immutable image reference.
+image: anafarg:latest
+imageRegistry: ""
+imagePullSecrets: []
+replicaCount: 1
+nodeSelector: {}
+tolerations: []
+podSecurityContext: {}
+securityContext: {}
+resources: {}
+env: {}
+# Environment variable -> existing Secret key reference, as in ../tyt.
+secretEnv: {}
+prometheus:
+  # Empty uses the application's prometheus-operated.monitoring.svc default.
+  url: ""
+ingress:
+  enabled: true
+  # Empty uses the release name; the platform expands short hostnames.
+  host: ""
+  className: ""
+  annotations: {}
+  tls: []
+oidc:
+  enabled: true
+  displayName: Anafarg
+  # An explicit application URL can be used when ingress is managed separately.
+  uri: ""
+  useIngressRef: false
+  allowedGroups: []
+networkPolicy:
+  enabled: false
+  ingress: []
+  egress: []
