@@ -1,0 +1,1187 @@
+# General-purpose Kubernetes resource charts: cluster and node capacity,
+# utilisation and I/O; namespace and Pod usage, requests, limits and health.
+#
+# Host totals cover Kubernetes nodes only (joined to kube_node_info),
+# requests/limits count Running and Pending Pods only, disk totals count whole
+# disks, and network totals exclude virtual interfaces.
+#
+# Series with a namespace (Pods, PVCs, quotas) are shown only in namespaces
+# where the viewer may list Pods; node and cluster series carry no namespace
+# and are readable by every viewer of the dashboard.
+
+# ---------- cluster and node ----------
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: cluster-cpu
+spec:
+  minWidth: 360
+  referenceView: adaptive
+  title: CPU
+  description: Non-idle CPU time against Pod requests and node capacity.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: cores
+  aggregate:
+    op: sum
+  series:
+    - job: monitoring/node-exporter
+      name: node_cpu_seconds_total
+      match:
+        mode:
+          ne: idle
+      where:
+        info: kube_node_info
+        job: kube-state-metrics
+        keys:
+          - node
+      role: usage
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_requests
+      match:
+        resource: cpu
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: request
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_limits
+      match:
+        resource: cpu
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: limit
+    - job: kube-state-metrics
+      name: kube_node_status_capacity
+      match:
+        resource: cpu
+      role: capacity
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: cluster-memory
+spec:
+  minWidth: 360
+  referenceView: adaptive
+  title: Memory
+  description: Non-cache used memory plus page cache, buffers and reclaimable slab, against requests and physical capacity.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: sum
+  stack: true
+  series:
+    - combine:
+        op: difference
+        of:
+          - job: monitoring/node-exporter
+            name: node_memory_MemTotal_bytes
+          - job: monitoring/node-exporter
+            name: node_memory_MemFree_bytes
+          - job: monitoring/node-exporter
+            name: node_memory_Cached_bytes
+          - job: monitoring/node-exporter
+            name: node_memory_Buffers_bytes
+          - job: monitoring/node-exporter
+            name: node_memory_SReclaimable_bytes
+      where:
+        info: kube_node_info
+        job: kube-state-metrics
+        keys:
+          - node
+      role: usage
+    - combine:
+        op: sum
+        of:
+          - job: monitoring/node-exporter
+            name: node_memory_Cached_bytes
+          - job: monitoring/node-exporter
+            name: node_memory_Buffers_bytes
+          - job: monitoring/node-exporter
+            name: node_memory_SReclaimable_bytes
+      where:
+        info: kube_node_info
+        job: kube-state-metrics
+        keys:
+          - node
+      role: cache
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_requests
+      match:
+        resource: memory
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: request
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_limits
+      match:
+        resource: memory
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: limit
+    - job: kube-state-metrics
+      name: kube_node_status_capacity
+      match:
+        resource: memory
+      role: capacity
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: cluster-root-filesystem
+spec:
+  minWidth: 360
+  title: Root filesystem
+  description: Used and total size of each node's / filesystem.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  match:
+    mountpoint: /
+  where:
+    info: kube_node_info
+    job: kube-state-metrics
+    keys:
+      - node
+  aggregate:
+    op: max
+    by:
+      - node
+  render: gauge
+  columns:
+    - label: node
+      title: Node
+  colorScale:
+    - value: 0.80
+      color: "#2fb990"
+    - value: 0.90
+      color: "#e8c33d"
+    - value: 0.95
+      color: "#e5484d"
+  meters:
+    - title: Space
+      free:
+        job: monitoring/node-exporter
+        name: node_filesystem_free_bytes
+      capacity:
+        job: monitoring/node-exporter
+        name: node_filesystem_size_bytes
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-cpu
+spec:
+  minWidth: 480
+  referenceView: adaptive
+  title: CPU by node
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: cores
+  where:
+    info: kube_node_info
+    job: kube-state-metrics
+    keys:
+      - node
+  aggregate:
+    op: sum
+    by:
+      - node
+  stack: true
+  colorBy:
+    - node
+  series:
+    - job: monitoring/node-exporter
+      name: node_cpu_seconds_total
+      match:
+        mode:
+          ne: idle
+      role: usage
+    - job: kube-state-metrics
+      name: kube_node_status_capacity
+      match:
+        resource: cpu
+      role: capacity
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-memory
+spec:
+  minWidth: 480
+  referenceView: adaptive
+  title: Memory by node
+  description: Sum of container working sets by node, without a separate cache layer; gray reference shows physical capacity.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  where:
+    info: kube_node_info
+    job: kube-state-metrics
+    keys:
+      - node
+  aggregate:
+    op: sum
+    by:
+      - node
+  stack: true
+  colorBy:
+    - node
+  series:
+    - job: kubelet
+      name: container_memory_working_set_bytes
+      legend: working set
+      match:
+        container:
+          notIn:
+            - ""
+            - POD
+      role: usage
+    - job: monitoring/node-exporter
+      name: node_memory_MemTotal_bytes
+      aggregate:
+        op: max
+        by:
+          - node
+      role: capacity
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-network
+spec:
+  minWidth: 480
+  title: Network by node
+  description: Receive and transmit throughput, excluding loopback and virtual interfaces.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    device:
+      nre: "lo|veth.*|lxc.*|cali.*|cilium.*|flannel.*|docker.*|br-.*|virbr.*|tun.*|tap.*"
+  where:
+    info: kube_node_info
+    job: kube-state-metrics
+    keys:
+      - node
+  aggregate:
+    op: sum
+    by:
+      - node
+  colorBy:
+    - node
+  # Receive stacks above zero, transmit mirrored below in opposite hues.
+  stack: true
+  snapshot:
+    by:
+      - node
+  series:
+    - job: monitoring/node-exporter
+      name: node_network_receive_bytes_total
+      role: receive
+    - job: monitoring/node-exporter
+      name: node_network_transmit_bytes_total
+      role: transmit
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-disk-ssd
+spec:
+  minWidth: 480
+  title: Solid-state disk throughput
+  description: NVMe, SSD and eMMC whole disks by node; reads above, writes below.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    device:
+      re: "sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+"
+  # The kernel's rotational flag splits solid-state (NVMe, SSD, eMMC) from
+  # spinning disks; node_disk_info carries it per node and device.
+  where:
+    info: node_disk_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - device
+    match:
+      rotational:
+        eq: "0"
+  aggregate:
+    op: sum
+    by:
+      - node
+      - device
+      - controller
+  enrich:
+    info: node_nvme_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - controller
+    labels:
+      - model
+      - serial
+  legend:
+    - model
+    - serial
+  colorBy:
+    - node
+    - device
+  top:
+    count: 100
+  # Reads stack above zero, writes mirrored below in opposite hues.
+  stack: true
+  snapshot:
+    by:
+      - node
+  series:
+    - job: monitoring/node-exporter
+      name: node_disk_read_bytes_total
+      role: read
+    - job: monitoring/node-exporter
+      name: node_disk_written_bytes_total
+      role: write
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-disk-ssd-iops
+spec:
+  minWidth: 480
+  title: Solid-state disk IOPS
+  description: Completed read and write operations on NVMe, SSD and eMMC whole disks by node.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    device:
+      re: "sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+"
+  # The kernel's rotational flag splits solid-state (NVMe, SSD, eMMC) from
+  # spinning disks; node_disk_info carries it per node and device.
+  where:
+    info: node_disk_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - device
+    match:
+      rotational:
+        eq: "0"
+  aggregate:
+    op: sum
+    by:
+      - node
+      - device
+      - controller
+  enrich:
+    info: node_nvme_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - controller
+    labels:
+      - model
+      - serial
+  legend:
+    - model
+    - serial
+  colorBy:
+    - node
+    - device
+  top:
+    count: 100
+  unit: ops
+  # Reads stack above zero, writes mirrored below in opposite hues.
+  stack: true
+  snapshot:
+    by:
+      - node
+  series:
+    - job: monitoring/node-exporter
+      name: node_disk_reads_completed_total
+      role: read
+    - job: monitoring/node-exporter
+      name: node_disk_writes_completed_total
+      role: write
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-disk-hdd
+spec:
+  minWidth: 480
+  title: Spinning disk throughput
+  description: Rotational whole disks by node; reads above, writes below.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    device:
+      re: "sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+"
+  # The kernel's rotational flag splits solid-state (NVMe, SSD, eMMC) from
+  # spinning disks; node_disk_info carries it per node and device.
+  where:
+    info: node_disk_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - device
+    match:
+      rotational:
+        eq: "1"
+  aggregate:
+    op: sum
+    by:
+      - node
+      - device
+  enrich:
+    info: smartmon_device_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - device
+    labels:
+      - device_model
+      - serial_number
+  legend:
+    - device_model
+    - serial_number
+  colorBy:
+    - node
+    - device
+  top:
+    count: 100
+  # Reads stack above zero, writes mirrored below in opposite hues.
+  stack: true
+  snapshot:
+    by:
+      - node
+  series:
+    - job: monitoring/node-exporter
+      name: node_disk_read_bytes_total
+      role: read
+    - job: monitoring/node-exporter
+      name: node_disk_written_bytes_total
+      role: write
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-disk-hdd-iops
+spec:
+  minWidth: 480
+  title: Spinning disk IOPS
+  description: Completed read and write operations on rotational whole disks by node.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    device:
+      re: "sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+"
+  # The kernel's rotational flag splits solid-state (NVMe, SSD, eMMC) from
+  # spinning disks; node_disk_info carries it per node and device.
+  where:
+    info: node_disk_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - device
+    match:
+      rotational:
+        eq: "1"
+  aggregate:
+    op: sum
+    by:
+      - node
+      - device
+  enrich:
+    info: smartmon_device_info
+    job: monitoring/node-exporter
+    keys:
+      - node
+      - device
+    labels:
+      - device_model
+      - serial_number
+  legend:
+    - device_model
+    - serial_number
+  colorBy:
+    - node
+    - device
+  top:
+    count: 100
+  unit: ops
+  # Reads stack above zero, writes mirrored below in opposite hues.
+  stack: true
+  snapshot:
+    by:
+      - node
+  series:
+    - job: monitoring/node-exporter
+      name: node_disk_reads_completed_total
+      role: read
+    - job: monitoring/node-exporter
+      name: node_disk_writes_completed_total
+      role: write
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-ready
+spec:
+  minWidth: 480
+  title: Node readiness
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: kube-state-metrics
+    name: kube_node_status_condition
+    type: state
+  match:
+    condition: Ready
+  aggregate:
+    op: max
+    by:
+      - node
+  legend:
+    - node
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: fullest-volumes
+spec:
+  minWidth: 320
+  title: Volumes
+  description: PersistentVolumeClaims fullest first, by the larger of space and inode use.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  aggregate:
+    op: max
+    by:
+      - namespace
+      - persistentvolumeclaim
+  columns:
+    - label: namespace
+      title: Namespace
+    - label: persistentvolumeclaim
+      title: Volume
+  colorScale:
+    - value: 0.80
+      color: "#2fb990"
+    - value: 0.90
+      color: "#e8c33d"
+    - value: 0.95
+      color: "#e5484d"
+  meters:
+    - title: Space
+      used:
+        job: kubelet
+        name: kubelet_volume_stats_used_bytes
+      capacity:
+        job: kubelet
+        name: kubelet_volume_stats_capacity_bytes
+    - title: Inodes
+      used:
+        job: kubelet
+        name: kubelet_volume_stats_inodes_used
+      capacity:
+        job: kubelet
+        name: kubelet_volume_stats_inodes
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-filesystems
+spec:
+  minWidth: 480
+  title: Node filesystems
+  description: Space and inode use of each node's real filesystems, fullest first.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    fstype:
+      nre: "tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*|devtmpfs"
+  where:
+    info: kube_node_info
+    job: kube-state-metrics
+    keys:
+      - node
+  aggregate:
+    op: max
+    by:
+      - node
+      - mountpoint
+  columns:
+    - label: node
+      title: Node
+    - label: mountpoint
+      title: Mount
+  colorScale:
+    - value: 0.80
+      color: "#2fb990"
+    - value: 0.90
+      color: "#e8c33d"
+    - value: 0.95
+      color: "#e5484d"
+  meters:
+    - title: Space
+      free:
+        job: monitoring/node-exporter
+        name: node_filesystem_avail_bytes
+      capacity:
+        job: monitoring/node-exporter
+        name: node_filesystem_size_bytes
+    - title: Inodes
+      free:
+        job: monitoring/node-exporter
+        name: node_filesystem_files_free
+      capacity:
+        job: monitoring/node-exporter
+        name: node_filesystem_files
+
+# ---------- namespace and pod ----------
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: namespace-cpu
+spec:
+  minWidth: 360
+  referenceView: adaptive
+  title: CPU
+  description: Container CPU usage against requests, limits and ResourceQuota.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: cores
+  aggregate:
+    op: sum
+  series:
+    - job: kubelet
+      name: container_cpu_usage_seconds_total
+      match:
+        container:
+          notIn:
+            - ""
+            - POD
+      role: usage
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_requests
+      match:
+        resource: cpu
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: request
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_limits
+      match:
+        resource: cpu
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: limit
+    - job: kube-state-metrics
+      name: kube_resourcequota
+      optional: true
+      legend: quota
+      match:
+        type: hard
+        resource:
+          in:
+            - requests.cpu
+            - cpu
+      role: limit
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: namespace-memory
+spec:
+  minWidth: 360
+  referenceView: adaptive
+  title: Memory
+  description: Container working set against requests, limits and ResourceQuota.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: sum
+  series:
+    - job: kubelet
+      name: container_memory_working_set_bytes
+      legend: working set
+      match:
+        container:
+          notIn:
+            - ""
+            - POD
+      role: usage
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_requests
+      match:
+        resource: memory
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: request
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_limits
+      match:
+        resource: memory
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: limit
+    - job: kube-state-metrics
+      name: kube_resourcequota
+      optional: true
+      legend: quota
+      match:
+        type: hard
+        resource:
+          in:
+            - requests.memory
+            - memory
+      role: limit
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: namespace-storage
+spec:
+  minWidth: 360
+  title: Persistent volumes
+  description: Bytes used in mounted claims against requested capacity and ResourceQuota.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  series:
+    - job: kubelet
+      name: kubelet_volume_stats_used_bytes
+      aggregate:
+        op: max
+        by:
+          - namespace
+          - persistentvolumeclaim
+      role: usage
+    - job: kube-state-metrics
+      name: kube_persistentvolumeclaim_resource_requests_storage_bytes
+      legend: requested
+      aggregate:
+        op: max
+        by:
+          - namespace
+          - persistentvolumeclaim
+      role: request
+  then:
+    op: sum
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: pod-cpu
+spec:
+  minWidth: 480
+  title: CPU by Pod
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: kubelet
+    name: container_cpu_usage_seconds_total
+    type: rate
+  unit: cores
+  match:
+    container:
+      notIn:
+        - ""
+        - POD
+  aggregate:
+    op: sum
+    by:
+      - namespace
+      - pod
+  top:
+    minShare: 0.05
+    at: end
+    others: true
+  stack: true
+  colorBy:
+    - pod
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: pod-memory
+spec:
+  minWidth: 480
+  title: Memory by Pod
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: kubelet
+    name: container_memory_working_set_bytes
+    type: line
+  match:
+    container:
+      notIn:
+        - ""
+        - POD
+  aggregate:
+    op: sum
+    by:
+      - namespace
+      - pod
+  top:
+    minShare: 0.05
+    at: end
+    others: true
+  stack: true
+  colorBy:
+    - pod
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: pod-network
+spec:
+  minWidth: 480
+  title: Network by Pod
+  description: Pod network namespace throughput, deduplicated by interface.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    interface:
+      ne: lo
+  aggregate:
+    op: max
+    by:
+      - namespace
+      - pod
+      - interface
+  then:
+    op: sum
+    by:
+      - namespace
+      - pod
+  top:
+    count: 10
+    at: end
+  colorBy:
+    - pod
+  stack: true
+  series:
+    - job: kubelet
+      name: container_network_receive_bytes_total
+      role: receive
+    - job: kubelet
+      name: container_network_transmit_bytes_total
+      role: transmit
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: pod-cpu-throttling
+spec:
+  minWidth: 480
+  title: CPU throttling
+  description: Throttled share per container, stacked; totals may exceed 100%.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  match:
+    container:
+      notIn:
+        - ""
+        - POD
+  combine:
+    op: ratio
+    of:
+      - job: kubelet
+        name: container_cpu_cfs_throttled_periods_total
+      - job: kubelet
+        name: container_cpu_cfs_periods_total
+  aggregate:
+    op: sum
+    by:
+      - namespace
+      - pod
+      - container
+  top:
+    count: 10
+    at: end
+  hideZero: true
+  stack: true
+  colorBy:
+    - pod
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: pod-phase
+spec:
+  minWidth: 480
+  title: Pod phase
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: kube-state-metrics
+    name: kube_pod_status_phase
+    type: state
+  aggregate:
+    op: max
+    by:
+      - namespace
+      - pod
+  stateOrder:
+    - Failed
+    - Pending
+    - Running
+    - Succeeded
+  legend:
+    - pod
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: pod-restarts
+spec:
+  minWidth: 480
+  title: Container restarts
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: kube-state-metrics
+    name: kube_pod_container_status_restarts_total
+    type: rate
+  view: cumulative
+  aggregate:
+    op: max
+    by:
+      - namespace
+      - pod
+      - container
+  top:
+    count: 10
+    at: end
+  colorBy:
+    - pod
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: node-uptime
+spec:
+  minWidth: 320
+  title: Node uptime
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: monitoring/node-exporter
+    name: node_boot_time_seconds
+  legend:
+    - node
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: minio-bucket-usage
+spec:
+  minWidth: 320
+  title: MinIO bucket usage
+  description: Stored bytes per bucket, deduplicated across MinIO pods.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: max
+    by:
+      - bucket
+  columns:
+    - label: bucket
+      title: Bucket
+  colorScale:
+    - value: 0.80
+      color: "#2fb990"
+    - value: 0.90
+      color: "#e8c33d"
+    - value: 0.95
+      color: "#e5484d"
+  meters:
+    - title: Space
+      used:
+        job: minio
+        name: minio_bucket_usage_total_bytes
+      capacity:
+        job: minio
+        name: minio_bucket_quota_total_bytes
+---
+# ---------- GPU (drm-exporter) ----------
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: gpu-memory
+spec:
+  minWidth: 360
+  title: GPU memory
+  description: GPU memory in use against the pool size, per node and pool. Integrated GPUs report shared system memory (smem).
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: sum
+    by:
+      - node
+      - pool
+  colorBy:
+    - node
+  series:
+    - job: drm-exporter
+      name: drm_memory_used_bytes
+      role: usage
+    - job: drm-exporter
+      name: drm_memory_total_bytes
+      role: capacity
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: gpu-utilization
+spec:
+  minWidth: 360
+  title: GPU engine utilisation
+  description: Busy fraction of each GPU engine (gpu compute/graphics, vcn video).
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: drm-exporter
+    name: drm_engine_utilization_ratio
+  unit: ratio
+  min: 0
+  max: 1
+  aggregate:
+    op: max
+    by:
+      - node
+      - engine
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: gpu-frequency
+spec:
+  minWidth: 360
+  title: GPU clock
+  description: Actual clock frequency per domain against its maximum.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: hertz
+  aggregate:
+    op: max
+    by:
+      - node
+      - domain
+  series:
+    - job: drm-exporter
+      name: drm_frequency_hertz
+      match:
+        kind: actual
+      role: usage
+    - job: drm-exporter
+      name: drm_frequency_hertz
+      match:
+        kind: max
+      role: capacity

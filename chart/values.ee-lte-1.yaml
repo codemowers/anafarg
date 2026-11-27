@@ -1,0 +1,69 @@
+# ee-lte-1: carried over from the previous release, plus Kubernetes API egress.
+nodeSelector:
+  kubernetes.io/arch: amd64
+ingress:
+  className: traefik
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 512Mi
+prometheusAccess:
+  matchLabels:
+    app.kubernetes.io/instance: prometheus
+    app.kubernetes.io/name: prometheus
+  port: 9090
+networkPolicy:
+  enabled: true
+  kubeAPIServer: cilium
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - port: 8787
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 9090
+          protocol: TCP
+    # Passmower (OIDC discovery, keys, token exchange).
+    - ports:
+        - port: 443
+          protocol: TCP
+# Browser links only; query transport still resolves prometheusRef.
+env:
+  PROMETHEUS_EXTERNAL_URL: https://prom.ee-lte-1.codemowers.io
+# Wall display of the cluster resources dashboard; its unlisted URL is listed
+# at /links for administrators.

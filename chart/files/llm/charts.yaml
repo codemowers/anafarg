@@ -1,0 +1,358 @@
+# llama.cpp model servers in the llm namespace: every Pod runs its server in
+# a container named llama (llama-* Deployments and orpheus-llama).
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-memory
+spec:
+  minWidth: 360
+  referenceView: adaptive
+  title: llama memory
+  description: Working set of all llama containers against their requests and limits.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: sum
+  match:
+    namespace: llm
+    container: llama
+  series:
+    - job: kubelet
+      name: container_memory_working_set_bytes
+      legend: working set
+      role: usage
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_requests
+      match:
+        resource: memory
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: request
+    - job: kube-state-metrics
+      name: kube_pod_container_resource_limits
+      match:
+        resource: memory
+      where:
+        info: kube_pod_status_phase
+        job: kube-state-metrics
+        keys:
+          - namespace
+          - pod
+        match:
+          phase:
+            in:
+              - Pending
+              - Running
+      role: limit
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-pod-memory
+spec:
+  minWidth: 480
+  title: llama memory by Pod
+  description: Working set of each llama container, stacked.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: kubelet
+    name: container_memory_working_set_bytes
+    type: line
+  match:
+    namespace: llm
+    container: llama
+  aggregate:
+    op: sum
+    by:
+      - pod
+  stack: true
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-prompt-tokens
+spec:
+  minWidth: 360
+  title: Tokens in
+  description: Prompt tokens processed per second, by model.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: llm/llama-cpp
+    name: llamacpp:prompt_tokens_total
+    type: rate
+  unit: tokens
+  aggregate:
+    op: sum
+    by:
+      - model
+  stack: true
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-generated-tokens
+spec:
+  minWidth: 360
+  title: Tokens out
+  description: Generated tokens per second, by model.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: llm/llama-cpp
+    name: llamacpp:tokens_predicted_total
+    type: rate
+  unit: tokens
+  aggregate:
+    op: sum
+    by:
+      - model
+  stack: true
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-prompt-speed
+spec:
+  minWidth: 360
+  title: Prompt processing speed
+  description: Prompt tokens per second of prompt processing time, by model; gaps while a model is idle.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: tokens/s
+  combine:
+    op: ratio
+    denominator: positive
+    of:
+      - job: llm/llama-cpp
+        name: llamacpp:prompt_tokens_total
+      - job: llm/llama-cpp
+        name: llamacpp:prompt_seconds_total
+  aggregate:
+    op: sum
+    by:
+      - model
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-generation-speed
+spec:
+  minWidth: 360
+  title: Generation speed
+  description: Generated tokens per second of generation time, by model; gaps while a model is idle.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: tokens/s
+  combine:
+    op: ratio
+    denominator: positive
+    of:
+      - job: llm/llama-cpp
+        name: llamacpp:tokens_predicted_total
+      - job: llm/llama-cpp
+        name: llamacpp:tokens_predicted_seconds_total
+  aggregate:
+    op: sum
+    by:
+      - model
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-output-input-ratio
+spec:
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: Backend output / input
+  description: Generated tokens divided by processed prompt tokens, by model. This backend throughput ratio differs from per-request full-context ratios, which include cached input.
+  unit: ratio
+  combine:
+    op: ratio
+    denominator: positive
+    of:
+      - job: llm/llama-cpp
+        name: llamacpp:tokens_predicted_total
+      - job: llm/llama-cpp
+        name: llamacpp:prompt_tokens_total
+  aggregate:
+    op: sum
+    by:
+      - model
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-active-requests
+spec:
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: Active model requests
+  description: Requests currently being processed by each model. Each model is configured with one slot.
+  metric:
+    job: llm/llama-cpp
+    name: llamacpp:requests_processing
+  aggregate:
+    op: sum
+    by:
+      - model
+  min: 0
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: llama-queued-requests
+spec:
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: Queued model requests
+  description: Requests waiting for an available model slot.
+  metric:
+    job: llm/llama-cpp
+    name: llamacpp:requests_deferred
+  aggregate:
+    op: sum
+    by:
+      - model
+  min: 0
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: agent-output-input-distribution
+spec:
+  noData:
+    fallback: latest
+    maxLookback: 7d
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: Request output / input distribution
+  description: Distribution across normal worker requests. Input includes cached tokens. Compaction and unsuccessful requests are excluded; observations appear after workers using the instrumented runtime run.
+  metric:
+    job: agents/agent-workers
+    name: agent_worker_output_input_ratio
+    type: heatmap
+  match:
+    kind: normal
+  unit: ratio
+  render: heatmap
+  aggregate:
+    op: sum
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: agent-output-input-by-context
+spec:
+  noData:
+    fallback: latest
+    maxLookback: 7d
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: Median output / input by context
+  description: Compare token efficiency across models and input-context ranges. Each request contributes one observation; input includes cached tokens. This measures token efficiency, not answer quality.
+  metric:
+    job: agents/agent-workers
+    name: agent_worker_output_input_ratio
+    type: heatmap
+  match:
+    kind: normal
+  unit: ratio
+  view: quantile
+  quantile: 0.5
+  render: line
+  aggregate:
+    op: sum
+    by:
+      - model
+      - context_band
+  legend:
+    - model
+    - context_band
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: agent-latency-by-context
+spec:
+  noData:
+    fallback: latest
+    maxLookback: 7d
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: P95 latency by context
+  description: Successful normal-request latency by model and input-context range. Compare with output/input ratios and task outcomes when choosing a compaction threshold.
+  metric:
+    job: agents/agent-workers
+    name: agent_worker_model_request_duration_seconds
+    type: heatmap
+  match:
+    kind: normal
+    outcome: success
+  unit: seconds
+  view: quantile
+  quantile: 0.95
+  render: line
+  aggregate:
+    op: sum
+    by:
+      - model
+      - context_band
+  legend:
+    - model
+    - context_band
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: agent-request-duration-distribution
+spec:
+  noData:
+    fallback: latest
+    maxLookback: 7d
+  minWidth: 360
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  title: Request latency distribution
+  description: Successful normal-request latency distribution. Compaction requests are excluded.
+  metric:
+    job: agents/agent-workers
+    name: agent_worker_model_request_duration_seconds
+    type: heatmap
+  match:
+    kind: normal
+    outcome: success
+  unit: seconds
+  render: heatmap
+  aggregate:
+    op: sum

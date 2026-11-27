@@ -1,0 +1,60 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: alerts
+spec:
+  title: Alerts
+  description: Critical alerts first, followed by warnings and other severities. State timelines and active-duration bars share a time axis. Open a chart to group by alert name or drill into affected resources.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  colorBy:
+    - severity
+  colors:
+    severity:
+      critical: "#e5484d"
+      warning: "#e8a33d"
+      info: "#38bdf8"
+      none: "#9498a0"
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+    - label: namespace
+      title: Namespace
+      context: namespace
+    - label: alertname
+      title: Alert
+    - label: node
+      title: Node
+      context: node
+    - label: pod
+      title: Pod
+      context: pod
+  layout:
+    stack:
+      - heading: Critical
+      - row:
+          children:
+            - chartRef: alerts-critical-states
+              height: 440
+            - chartRef: alerts-critical-durations
+              height: 440
+      - heading: Warning
+      - row:
+          children:
+            - chartRef: alerts-warning-states
+              height: 440
+            - chartRef: alerts-warning-durations
+              height: 440
+      - heading: Other
+      - row:
+          children:
+            - chartRef: alerts-other-states
+              height: 440
+            - chartRef: alerts-other-durations
+              height: 440

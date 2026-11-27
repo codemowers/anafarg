@@ -1,0 +1,100 @@
+# What Anafarg itself may do. Viewer decisions are SubjectAccessReviews for
+# the viewer; these permissions never stand in for them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "anafarg.name" . }}
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+rules:
+  - apiGroups: [authorization.k8s.io]
+    resources: [subjectaccessreviews]
+    verbs: [create]
+  # Tenant scope: namespaces where the viewer may list Pods.
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [list, watch]
+  - apiGroups: [anafarg.codemowers.io]
+    resources: [clustercharts, clusterdashboards, clusterdashboardlinks, dashboardlinks]
+    verbs: [get, list, watch]
+  # Link status: URL, readiness and forbidden charts.
+  - apiGroups: [anafarg.codemowers.io]
+    resources: [clusterdashboardlinks/status, dashboardlinks/status]
+    verbs: [update]
+  # Endpoints and external labels come from Prometheus resources; monitor
+  # labels mark tenant-scoped jobs.
+  - apiGroups: [monitoring.coreos.com]
+    resources: [prometheuses, servicemonitors, podmonitors, probes, scrapeconfigs]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "anafarg.name" . }}
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "anafarg.name" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "anafarg.name" . }}
+    namespace: {{ .Release.Namespace }}
+---
+# Publishing a namespace's own metrics: namespace admins may link shareable
+# ClusterDashboards from their namespace. Reading a link reveals its URL, so
+# view and edit get nothing.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "anafarg.name" . }}-link-admin
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+  - apiGroups: [anafarg.codemowers.io]
+    resources: [dashboardlinks]
+    verbs: [get, list, watch, create, update, patch, delete, deletecollection]
+---
+# Publishing ClusterDashboards with any scope; bind it to administrators.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "anafarg.name" . }}-cluster-link-admin
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+rules:
+  - apiGroups: [anafarg.codemowers.io]
+    resources: [clusterdashboardlinks]
+    verbs: [get, list, watch, create, update, patch, delete, deletecollection]
+{{- if .Values.viewers.authenticated }}
+---
+# Administrators install ClusterCharts and ClusterDashboards for everyone;
+# which series each viewer sees is still scoped by tenant monitors.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "anafarg.name" . }}-viewer
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+rules:
+  - apiGroups: [anafarg.codemowers.io]
+    resources: [clustercharts, clusterdashboards]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "anafarg.name" . }}-viewer
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "anafarg.name" . }}-viewer
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: system:authenticated
+{{- end }}

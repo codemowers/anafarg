@@ -1,0 +1,22 @@
+{{- if and .Values.networkPolicy.enabled (eq .Values.networkPolicy.kubeAPIServer "cilium") }}
+# Informers and SubjectAccessReviews need the Kubernetes API.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "anafarg.name" . }}-kube-apiserver
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "anafarg.selector" . | nindent 6 }}
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - protocol: TCP
+              port: "443"
+            - protocol: TCP
+              port: "6443"
+{{- end }}

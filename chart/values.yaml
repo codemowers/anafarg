@@ -8,12 +8,45 @@ tolerations: []
 podSecurityContext: {}
 securityContext: {}
 resources: {}
+# Optional PROMETHEUS_EXTERNAL_URL enables links to the default Prometheus UI.
 env: {}
 # Environment variable -> existing Secret key reference, as in ../tyt.
 secretEnv: {}
 prometheus:
-  # Empty uses the application's prometheus-operated.monitoring.svc default.
-  url: ""
+  # Prometheus resource used when a chart or dashboard sets no prometheusRef.
+  default: monitoring/prometheus
+  # namespace/name=url overrides of the endpoint derived from the resource.
+  urls: []
+auth:
+  # rbac (default with OIDC), oidc (any login reads everything) or
+  # anonymous (everyone reads everything). Empty derives from oidc.enabled.
+  mode: ""
+  # Bearer tokens from embedders (Driftmower) must carry this audience;
+  # empty uses the application URL.
+  audience: ""
+  allowedClientIDs: []
+  # kube-apiserver OIDC mapping; must match the cluster's flags.
+  kubernetes:
+    usernameClaim: ""
+    usernamePrefix: ""
+    groupsClaim: ""
+    groupsPrefix: ""
+# Origins allowed to call the API from browsers, e.g. Driftmower's UI.
+allowedOrigins: []
+timezone: ""
+viewers:
+  # Grant every authenticated user get on ClusterCharts/ClusterDashboards.
+  authenticated: true
+display:
+  enabled: false
+  service:
+    type: ClusterIP
+    port: 80
+    annotations: {}
+  tls:
+    # none, legacy (TLS 1.0+ for Windows XP / Firefox 3.5) or modern.
+    mode: none
+    secretName: ""
 ingress:
   enabled: true
   # Empty uses the release name; the platform expands short hostnames.
@@ -30,5 +63,15 @@ oidc:
   allowedGroups: []
 networkPolicy:
   enabled: false
+  # cilium adds a CiliumNetworkPolicy for kube-apiserver egress.
+  kubeAPIServer: ""
   ingress: []
   egress: []
+# NetworkPolicy on the Prometheus pods admitting Anafarg, e.g.
+# {matchLabels: {app.kubernetes.io/name: prometheus}, port: 9090}
+prometheusAccess: null
+provision:
+  # Bundled resource and alert ClusterCharts/ClusterDashboards (chart/files).
+  dashboards: true
+  # Bundled ClusterDashboardLinks: the unlisted cluster-resources-wall.
+  links: true

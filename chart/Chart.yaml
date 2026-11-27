@@ -1,5 +1,5 @@
 apiVersion: v2
 name: anafarg
-description: Prometheus metric discovery and automatic charts
+description: Declarative Prometheus dashboards
 type: application
 version: 0.1.0

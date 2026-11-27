@@ -1,3 +1,7 @@
+{{- $mode := .Values.auth.mode | default (ternary "rbac" "anonymous" .Values.oidc.enabled) }}
+{{- if and (ne $mode "anonymous") (not .Values.oidc.enabled) }}
+{{- fail "auth.mode rbac and oidc require oidc.enabled" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -15,7 +19,8 @@ spec:
         {{- include "anafarg.selector" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "anafarg.name" . }}
-      automountServiceAccountToken: false
+      # Kubernetes access: informers, SubjectAccessReviews, monitor labels.
+      automountServiceAccountToken: true
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -42,12 +47,34 @@ spec:
           ports:
             - name: http
               containerPort: 8787
+            {{- if .Values.display.enabled }}
+            - name: display
+              containerPort: 8789
+            {{- end }}
           env:
             - name: AUTH_MODE
-              value: {{ ternary "oidc" "anonymous" .Values.oidc.enabled | quote }}
-            {{- with .Values.prometheus.url }}
-            - name: PROMETHEUS_URL
+              value: {{ $mode | quote }}
+            - name: LINK_KEY_FILE
+              value: /link-key/key
+            - name: DEFAULT_PROMETHEUS
+              value: {{ .Values.prometheus.default | quote }}
+            {{- with .Values.prometheus.urls }}
+            - name: PROMETHEUS_URLS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.allowedOrigins }}
+            - name: ALLOWED_ORIGINS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.timezone }}
+            - name: TIMEZONE
               value: {{ . | quote }}
+            {{- end }}
+            {{- if .Values.display.enabled }}
+            - name: DISPLAY_LISTEN
+              value: ":8789"
+            - name: DISPLAY_TLS_MODE
+              value: {{ .Values.display.tls.mode | quote }}
             {{- end }}
             {{- if .Values.oidc.enabled }}
             {{- $secret := printf "oidc-client-%s-owner-secrets" (include "anafarg.name" .) }}
@@ -57,6 +84,20 @@ spec:
                 secretKeyRef:
                   name: {{ $secret }}
                   key: {{ $key }}
+            {{- end }}
+            {{- with .Values.auth.allowedClientIDs }}
+            - name: ALLOWED_CLIENT_IDS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- with .Values.auth.audience }}
+            - name: ANAFARG_AUDIENCE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- range $name, $value := .Values.auth.kubernetes }}
+            {{- if $value }}
+            - name: {{ printf "KUBERNETES_%s" (snakecase $name | upper) }}
+              value: {{ $value | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- range $name, $value := .Values.env }}
@@ -70,6 +111,15 @@ spec:
                   name: {{ $ref.name | quote }}
                   key: {{ $ref.key | quote }}
             {{- end }}
+          volumeMounts:
+            - name: link-key
+              mountPath: /link-key
+              readOnly: true
+            {{- if and .Values.display.enabled (ne .Values.display.tls.mode "none") }}
+            - name: display-tls
+              mountPath: /tls
+              readOnly: true
+            {{- end }}
           startupProbe:
             httpGet:
               path: /healthz
@@ -78,7 +128,7 @@ spec:
             failureThreshold: 60
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: /readyz
               port: http
             periodSeconds: 5
           livenessProbe:
@@ -90,3 +140,12 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+      volumes:
+        - name: link-key
+          secret:
+            secretName: {{ include "anafarg.name" . }}-link-key
+        {{- if and .Values.display.enabled (ne .Values.display.tls.mode "none") }}
+        - name: display-tls
+          secret:
+            secretName: {{ required "display.tls.secretName is required for TLS" .Values.display.tls.secretName }}
+        {{- end }}

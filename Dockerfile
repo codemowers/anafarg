@@ -1,25 +1,25 @@
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+# Static, cgo-free Go build. The final image contains only the binary: CA
+# trust is mounted at runtime by the cluster's admission policy, and tzdata
+# is embedded in the binary.
+FROM --platform=$BUILDPLATFORM golang:1.27-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+COPY ui ./ui
+ARG TARGETOS TARGETARCH
+ARG SOURCE_REVISION=development
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags "-s -w -X main.revision=${SOURCE_REVISION}" -o /out/anafarg ./cmd/anafarg
 
-
-WORKDIR /app
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
-
-COPY --chmod=0444 spike/requirements.lock /app/requirements.lock
-RUN python -m pip install --no-cache-dir --require-hashes -r /app/requirements.lock \
-    && rm -rf /etc/ssl/certs /usr/local/share/ca-certificates \
-    && mkdir -p /etc/ssl/certs \
-    && find /usr/local/lib/python3.13/site-packages -path '*/certifi/cacert.pem' -delete
-
+FROM scratch
 ARG SOURCE_REVISION=development
 LABEL org.opencontainers.image.title="Anafarg" \
-    org.opencontainers.image.description="Prometheus metric discovery and automatic charts" \
+    org.opencontainers.image.description="Declarative Prometheus dashboards" \
     org.opencontainers.image.revision=$SOURCE_REVISION
-
-
-COPY --chmod=0444 spike/server.py spike/oidc.py spike/index.html /app/
-EXPOSE 8787
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8787/healthz', timeout=2)"
-ENTRYPOINT ["python", "/app/server.py"]
-CMD ["--host", "::"]
+COPY --from=build --chmod=0555 /out/anafarg /anafarg
+USER 65532:65532
+EXPOSE 8787 8789
+ENTRYPOINT ["/anafarg"]

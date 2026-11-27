@@ -1,0 +1,12 @@
+# Unlisted wall link to the cluster overview (provision.links). Its URL is
+# in the link's status (kubectl get clusterdashboardlinks) and found by
+# anafarg-fb -discover.
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboardLink
+metadata:
+  name: cluster-resources-wall
+spec:
+  dashboardRef:
+    name: cluster-resources
+  scope:
+    all: true

@@ -1,0 +1,135 @@
+# General-purpose Kubernetes dashboards. Use standalone, or bind dashboard
+# variables from any host application embedding <anafarg-dashboard>:
+# cluster/region select the Prometheus context; node narrows cluster-resources;
+# namespace and pod narrow namespace-resources.
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: cluster-resources
+spec:
+  title: Cluster resources
+  description: Capacity, utilisation and I/O of Kubernetes nodes.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  colorBy:
+    - node
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+    - label: node
+      title: Node
+      context: node
+      source:
+        job: kube-state-metrics
+        name: kube_node_info
+  layout:
+    stack:
+      - row:
+          children:
+            - chartRef: cluster-cpu
+            - chartRef: cluster-memory
+            - chartRef: cluster-root-filesystem
+      - heading: Nodes
+      - row:
+          children:
+            - chartRef: node-cpu
+            - chartRef: node-memory
+      - row:
+          children:
+            - chartRef: node-network
+              height: 440
+      - chartRef: node-uptime
+        height: 260
+      - heading: Disks
+      - row:
+          children:
+            - chartRef: node-disk-ssd
+              height: 440
+            - chartRef: node-disk-ssd-iops
+              height: 440
+      - row:
+          children:
+            - chartRef: node-disk-hdd
+              height: 440
+            - chartRef: node-disk-hdd-iops
+              height: 440
+      - row:
+          children:
+            - chartRef: node-ready
+              height: 220
+            - chartRef: node-filesystems
+              height: 220
+      - chartRef: fullest-volumes
+        height: 320
+      - heading: Object storage
+      - chartRef: minio-bucket-usage
+        height: 320
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: namespace-resources
+spec:
+  title: Namespace resources
+  description: Usage against requests, limits and quotas; Pod-level CPU, memory, network and health.
+  # Namespace admins may publish it with a DashboardLink, limited to their
+  # namespace's series.
+  sharing:
+    namespaced: true
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  colorBy:
+    - pod
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+    - label: namespace
+      title: Namespace
+      context: namespace
+      required: true
+      source:
+        job: kube-state-metrics
+        name: kube_pod_info
+    - label: pod
+      title: Pod
+      context: pod
+      multi: true
+      source:
+        job: kube-state-metrics
+        name: kube_pod_info
+  layout:
+    stack:
+      - row:
+          children:
+            - chartRef: namespace-cpu
+            - chartRef: namespace-memory
+            - chartRef: namespace-storage
+      - heading: Pods
+      - row:
+          children:
+            - chartRef: pod-cpu
+            - chartRef: pod-memory
+      - row:
+          children:
+            - chartRef: pod-network
+            - chartRef: pod-cpu-throttling
+      - row:
+          children:
+            - chartRef: pod-phase
+              height: 240
+            - chartRef: pod-restarts
+              height: 240
+      - chartRef: fullest-volumes
+        height: 260

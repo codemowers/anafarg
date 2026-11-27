@@ -1,0 +1,21 @@
+{{- /*
+The key deriving unlisted dashboard link tokens. Generated once and kept
+across upgrades and uninstalls; replacing it revokes every unlisted link.
+*/}}
+{{- $name := printf "%s-link-key" (include "anafarg.name" .) }}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "anafarg.selector" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+data:
+  {{- if and $existing $existing.data (index $existing.data "key") }}
+  key: {{ index $existing.data "key" }}
+  {{- else }}
+  key: {{ randAlphaNum 64 | b64enc }}
+  {{- end }}

@@ -18,6 +18,7 @@ spec:
     - openid
     - profile
     - email
+    - groups
   availableScopesDelimiter: " "
   {{- if .Values.oidc.useIngressRef }}
   {{- if not .Values.ingress.enabled }}

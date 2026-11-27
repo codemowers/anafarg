@@ -1,0 +1,176 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-critical-states
+spec:
+  title: Critical · Alert states
+  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS
+  match:
+    severity: critical
+  minWidth: 480
+  details:
+    splitBy:
+      - alertname
+  legend:
+    - alertname
+    - namespace
+    - node
+    - pod
+    - instance
+  stateOrder:
+    - firing
+    - pending
+    - conflict
+    - none
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-critical-durations
+spec:
+  title: Critical · Active durations
+  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS_FOR_STATE
+  match:
+    severity: critical
+  minWidth: 480
+  details:
+    splitBy:
+      - alertname
+  legend:
+    - alertname
+    - namespace
+    - node
+    - pod
+    - instance
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-warning-states
+spec:
+  title: Warning · Alert states
+  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS
+  match:
+    severity: warning
+  minWidth: 480
+  details:
+    splitBy:
+      - alertname
+  legend:
+    - alertname
+    - namespace
+    - node
+    - pod
+    - instance
+  stateOrder:
+    - firing
+    - pending
+    - conflict
+    - none
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-warning-durations
+spec:
+  title: Warning · Active durations
+  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS_FOR_STATE
+  match:
+    severity: warning
+  minWidth: 480
+  details:
+    splitBy:
+      - alertname
+  legend:
+    - alertname
+    - namespace
+    - node
+    - pod
+    - instance
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-other-states
+spec:
+  title: Other · Alert states
+  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS
+  match:
+    severity:
+      notIn:
+        - critical
+        - warning
+  minWidth: 480
+  details:
+    splitBy:
+      - alertname
+  legend:
+    - alertname
+    - namespace
+    - node
+    - pod
+    - instance
+  stateOrder:
+    - firing
+    - pending
+    - conflict
+    - none
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-other-durations
+spec:
+  title: Other · Active durations
+  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS_FOR_STATE
+  match:
+    severity:
+      notIn:
+        - critical
+        - warning
+  minWidth: 480
+  details:
+    splitBy:
+      - alertname
+  legend:
+    - alertname
+    - namespace
+    - node
+    - pod
+    - instance
