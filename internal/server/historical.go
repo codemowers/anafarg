@@ -234,6 +234,12 @@ func (s *Server) historicalCatalog(ctx context.Context, v Viewer, src *catalog.S
 	for _, source := range required.Families() {
 		requiredRefs[source.String()] = true
 	}
+	declared := map[string]string{}
+	for _, ref := range spec.Families() {
+		if ref.Type != "" && declared[ref.String()] == "" {
+			declared[ref.String()] = ref.Type
+		}
+	}
 	for _, ref := range spec.Families() {
 		if _, ok := cat.Family(ref.Job, ref.Name); ok {
 			continue
@@ -266,6 +272,13 @@ func (s *Server) historicalCatalog(ctx context.Context, v Viewer, src *catalog.S
 			set[name] = true
 		}
 		family := catalog.Infer(ref.Job, ref.Name, set, metadata)
+		if family.Kind == catalog.KindUnsupported && len(metadata[ref.Name]) == 0 {
+			// Prometheus serves metadata only for families its active targets
+			// expose, so an exporter that is offline (or stopped exposing the
+			// family) leaves untyped names without any. The chart's declared
+			// type stands in for the missing metadata.
+			declareType(family, declared[ref.String()])
+		}
 		families := maps.Clone(cat.Families[ref.Job])
 		if families == nil {
 			families = map[string]*catalog.Family{}
@@ -446,4 +459,14 @@ func (s *Server) latestSample(ctx context.Context, src *catalog.Source, cat *cat
 		return time.Time{}, nil
 	}
 	return time.UnixMilli(latest), nil
+}
+
+// declareType types a retained family from the chart's declaration when
+// Prometheus has no metadata for it. Only types that need no further
+// structure are accepted: heatmaps need buckets and states a decoder.
+func declareType(f *catalog.Family, kind string) {
+	switch kind {
+	case catalog.KindLine, catalog.KindRate, catalog.KindInfo:
+		f.Kind, f.Reason, f.Basis = kind, "", "declared type; no Prometheus metadata for retained series"
+	}
 }

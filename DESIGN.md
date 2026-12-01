@@ -562,6 +562,12 @@ grid and evaluates the original chart at that historical end. This handles idle
 rate counters and NaN histogram quantiles rather than using a recent raw scrape
 as evidence of chart data. Native histogram outputs remain supported.
 
+Prometheus serves metadata only for families its active targets expose, so a
+retained family whose exporter is offline has none. When such a family has no
+typing naming convention either, the `type` declared on its `metric`, `series`,
+`combine` or meter reference (`line`, `rate` or `info`) types it for the
+fallback; without a declaration it stays unsupported.
+
 Frame `noData` records the selected start/end, lookup bound, last available chart
 timestamp and whether the frame is historical. Chart start/end identify the real
 rendered window. Shared SVG/raster rendering displays a dedicated Historical
