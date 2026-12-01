@@ -496,7 +496,7 @@ Automated tests cover:
 - **Compiler:** strict link scopes: exact matchers, forbidden families, unknown labels failing closed.
 - **Server:** both link kinds and access modes on both listeners, rotation, "Not shareable", pinned variables, forbidden charts never reaching Prometheus, and the explorer endpoints against a fake Prometheus, checking that every query reaching it carries job scope.
 
-Every bundled and example chart is evaluated against the live ee-lte-1 Prometheus.
+Every bundled and example chart is evaluated against a live Prometheus.
 
 Before production:
 

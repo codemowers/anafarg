@@ -15,7 +15,7 @@ func testCatalog() *catalog.Catalog {
 		return &catalog.Family{Job: job, Name: name, Kind: kind, Unit: unit, Encoding: map[bool]string{true: "classic"}[kind == catalog.KindHeatmap]}
 	}
 	return &catalog.Catalog{
-		ExternalLabels: map[string]string{"cluster": "lab", "region": "ee-lte-1"},
+		ExternalLabels: map[string]string{"cluster": "lab", "region": "region-1"},
 		Jobs: map[string]*catalog.Job{
 			"node":               {Name: "node", ScrapeInterval: 30 * time.Second},
 			"kubelet":            {Name: "kubelet", TenantLabel: "namespace", ScrapeInterval: 30 * time.Second},

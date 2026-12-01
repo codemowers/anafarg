@@ -33,7 +33,7 @@ CPU used is the rate of non-idle time, the same as Driftmower's `1 − idle` per
 
 Not ported yet:
 
-- TopoLVM volume groups. ee-lte-1 has no `topolvm-node` job, so this was not verified.
+- TopoLVM volume groups. The test installation has no `topolvm-node` job, so this was not verified.
 - Node boot time.
 - Pod QoS breakdown.
 - Per-Pod PVC usage through `kube_pod_spec_volumes_persistentvolumeclaims_info`. This needs a many-to-one join beyond `where`/`enrich`.

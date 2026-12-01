@@ -27,7 +27,6 @@ build:
           - --provenance=false
           - --sbom=false
 deploy:
-  kubeContext: ee-lte-1.codemowers.io
   helm:
     flags:
       upgrade:
@@ -41,13 +40,9 @@ deploy:
               - lint-schema
         - host:
             command:
-              - kubectl
-              - --context
-              - ee-lte-1.codemowers.io
-              - apply
-              - --server-side
-              - -f
-              - chart/crds/
+              - sh
+              - -c
+              - kubectl --context "$SKAFFOLD_KUBE_CONTEXT" apply --server-side -f chart/crds/
     releases:
       - name: anafarg
         namespace: monitoring
@@ -55,7 +50,7 @@ deploy:
         chartPath: chart
         skipBuildDependencies: true
         valuesFiles:
-          - chart/values.ee-lte-1.yaml
+          - chart/values.local.yaml
         setValues:
           imageRegistry: ""
         setValueTemplates:

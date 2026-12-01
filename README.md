@@ -33,7 +33,7 @@ Anafarg is narrower than Grafana by design: Prometheus metrics on Kubernetes, de
 | Access control | A parallel model of orgs, teams, folders and data source permissions, mapped from IdP groups and kept in sync by hand | Kubernetes RBAC: `get` on the dashboard, Pods visible only in namespaces where you may `list pods`, monitor `get` for the explorer. Enforced on every PromQL selector before it reaches Prometheus |
 | Who sees what | Anyone who can view a dashboard sees everything its queries return | The same dashboard shows each viewer only their namespaces' series |
 | Old and small screens | A large JavaScript application; struggles on older smart TVs and low-end devices | One Go renderer draws SVG for browsers and the same picture as PNG/MJPEG: plain HTML for Firefox 3.5 or an old TV browser, `anafarg-fb` for a Linux framebuffer, unlisted links for wall displays without accounts |
-| Memory, measured on ee-lte-1 | 1425 MiB working set (Grafana 13.1 pod, including its public-dashboards sidecar) | 9 MiB idle, 61 MiB peak over a day of deploys and heavy explorer queries |
+| Memory, measured on a production cluster | 1425 MiB working set (Grafana 13.1 pod, including its public-dashboards sidecar) | 9 MiB idle, 61 MiB peak over a day of deploys and heavy explorer queries |
 | Client | A large JavaScript application | A 59 KB (17 KB gzipped) dependency-free UI, or no JavaScript at all on legacy displays |
 | Repeated queries | Re-queries the whole range on every refresh | Step-aligned incremental queries: a refresh fetches only the last few minutes, shared across viewers with the same scope |
 | Embedding | iframes with their own login | `<anafarg-dashboard>` web components with the host's token and context (Driftmower) |
@@ -56,7 +56,7 @@ go build -o .build/anafarg ./cmd/anafarg
 
 - **Browser UI:** open <http://127.0.0.1:8788/>.
 - **Resources:** `-resources` takes comma-separated directories of Anafarg resources and reloads them on change. Unlisted links need `metadata.uid` and `-link-key-file` (at least 32 bytes).
-- **Kubernetes:** instead of `-no-kube`, pass `-context ee-lte-1.codemowers.io` to resolve Prometheus resources, read monitor labels and run SubjectAccessReviews with your kubeconfig.
+- **Kubernetes:** instead of `-no-kube`, pass `-context YOUR_CONTEXT` to resolve Prometheus resources, read monitor labels and run SubjectAccessReviews with your kubeconfig.
 
 ```sh
 go test ./...
@@ -102,12 +102,12 @@ CGO_ENABLED=0 GOARCH=arm64 go build -o anafarg-fb ./cmd/anafarg-fb
 
 ```sh
 $ ./anafarg-fb -discover -windowed -slide 2
-# admin@ee-lte-1.codemowers.io ClusterDashboardLink cluster-resources-wall -> cluster-resources (15/15 charts)
-# roadshow53: no Anafarg link resources
+# admin@cluster.example.org ClusterDashboardLink cluster-resources-wall -> cluster-resources (15/15 charts)
+# laptop: no Anafarg link resources
 ./anafarg-fb \
   -windowed \
   -slide 2 \
-  -url https://anafarg.monitoring.ee-lte-1.codemowers.io/d/q2BXNPQXLFKRnAg3/
+  -url https://anafarg.example.org/d/q2BXNPQXLFKRnAg3/
 ```
 
 Links whose `Ready` is `False` are listed as skipped. Contexts that need an interactive login time out after 20 seconds; log in with kubectl first.
@@ -147,22 +147,22 @@ The chart installs:
 
 For a multi-user installation, configure ingestion labels and admission together with `AUTH_MODE=rbac`. See [RBAC-aligned monitoring](#rbac-aligned-monitoring) below for the label contract, exporter configuration, trust boundaries and checks.
 
-The chart follows `../tyt`: base values in `chart/values.yaml`, cluster settings in `chart/values.ee-lte-1.yaml`, and Skaffold supplies the complete image reference. `imageRegistry` optionally prefixes short image names. `imagePullSecrets`, `env` and `secretEnv` work as before.
+The chart follows `../tyt`: base values in `chart/values.yaml`, installation settings in a Git-ignored `chart/values.CLUSTER.yaml`, and Skaffold supplies the complete image reference. `imageRegistry` optionally prefixes short image names. `imagePullSecrets`, `env` and `secretEnv` work as before.
 
 ```sh
-docker login zot.registry.ee-lte-1.codemowers.io
+docker login REGISTRY
 skaffold run
 ```
 
-The default target is `ee-lte-1.codemowers.io`, namespace `monitoring`, Helm release `anafarg`, with images under `zot.registry.ee-lte-1.codemowers.io/laurivosandi/anafarg`. No sourced env file or profile is required. Remove stale `SKAFFOLD_DEFAULT_REPO` overrides from your shell when using the full artifact registry path. The build uses Docker/BuildKit with OCI media types and no provenance/SBOM indexes. Skaffold applies CRDs server-side before upgrading the existing Helm release with `--reset-values`; deployments use the resolved image digest. `skaffold dev` removes its Helm release on exit.
+Skaffold reads the target context and `SKAFFOLD_DEFAULT_REPO` from `skaffold.env` and installation values from `chart/values.local.yaml`; both are ignored by Git. Namespace `monitoring`, Helm release `anafarg`. The build uses Docker/BuildKit with OCI media types and no provenance/SBOM indexes. Skaffold applies CRDs server-side before upgrading the existing Helm release with `--reset-values`; deployments use the resolved image digest. `skaffold dev` removes its Helm release on exit.
 
 With Helm directly:
 
 ```sh
 helm upgrade --install anafarg ./chart \
-  --kube-context ee-lte-1.codemowers.io \
+  --kube-context "$KUBE_CONTEXT" \
   --namespace monitoring \
-  -f chart/values.ee-lte-1.yaml \
+  -f chart/values.CLUSTER.yaml \
   --set-string image="$IMAGE_REFERENCE" \
   --wait --timeout 5m
 ```
@@ -170,7 +170,7 @@ helm upgrade --install anafarg ./chart \
 `ingress.host` defaults to the release name. The OIDCClient's URLs derive from it; `oidc.useIngressRef=true` needs Passmower ingress discovery. The chart reads Passmower's `oidc-client-<release>-owner-secrets`. Restart the Deployment after credentials rotate:
 
 ```sh
-kubectl --context ee-lte-1.codemowers.io -n monitoring rollout restart deployment/anafarg
+kubectl --context "$KUBE_CONTEXT" -n monitoring rollout restart deployment/anafarg
 ```
 
 ## RBAC-aligned monitoring
@@ -336,8 +336,8 @@ See [spike/README.md](spike/README.md) for discovery heuristics and metadata-joi
 
 The optional `PROMETHEUS_EXTERNAL_URL` environment variable (or
 `-prometheus-external-url`) sets the browser-facing URL of the default
-Prometheus. For ee-lte-1 this is `https://prom.ee-lte-1.codemowers.io`, configured
-in `chart/values.ee-lte-1.yaml`. It enables source and generated-query links in
+Prometheus, such as `https://prometheus.example.org`, configured in the
+installation values. It enables source and generated-query links in
 the explorer; query transport still comes from `prometheusRef`. Links open in
 a new tab. Unset it to omit them.
 
