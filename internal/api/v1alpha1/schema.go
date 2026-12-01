@@ -8,6 +8,7 @@ import (
 // EnumValues is shared by runtime validation, CRD generation and explorer options.
 var EnumValues = map[string][]string{
 	"FamilyRef.type":          {"rate", "line", "heatmap", "state", "info"},
+	"SeriesRef.type":          {"rate", "line"},
 	"ChartSpec.referenceView": {"overlay", "strip", "adaptive"},
 	"ChartSpec.view":          {"cumulative", "latest", "mean", "quantile"},
 	"ChartSpec.render":        {"auto", "line", "area", "table", "state", "heatmap", "runtime", "gauge"},

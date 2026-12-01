@@ -649,6 +649,9 @@ func Compile(req *Request) (*Plan, error) {
 				expr, f, kind, err = c.combine(s.Combine, s.Match, spec.View, where, agg)
 			} else {
 				expr, f, kind, err = c.base(s.Job, s.Name, s.Match, spec.View, where)
+				if err == nil && s.Type != "" && s.Type != f.Kind {
+					return nil, errf("%s/%s is discovered as %s, not %s", s.Job, s.Name, f.Kind, s.Type)
+				}
 				if err == nil {
 					if kind == catalog.KindHeatmap || kind == catalog.KindState || kind == catalog.KindInfo {
 						return nil, errf("series overlays take rate or line families; %s is %s", s.Name, kind)

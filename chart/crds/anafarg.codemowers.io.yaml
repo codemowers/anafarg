@@ -376,6 +376,11 @@ spec:
                           - receive
                           - transmit
                         type: string
+                      type:
+                        enum:
+                          - rate
+                          - line
+                        type: string
                       where:
                         properties:
                           info:
@@ -911,6 +916,11 @@ spec:
                                         - receive
                                         - transmit
                                       type: string
+                                    type:
+                                      enum:
+                                        - rate
+                                        - line
+                                      type: string
                                     where:
                                       properties:
                                         info:
@@ -1411,6 +1421,11 @@ spec:
                                                   - write
                                                   - receive
                                                   - transmit
+                                                type: string
+                                              type:
+                                                enum:
+                                                  - rate
+                                                  - line
                                                 type: string
                                               where:
                                                 properties:
@@ -1913,6 +1928,11 @@ spec:
                                                             - receive
                                                             - transmit
                                                           type: string
+                                                        type:
+                                                          enum:
+                                                            - rate
+                                                            - line
+                                                          type: string
                                                         where:
                                                           properties:
                                                             info:
@@ -2414,6 +2434,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -2914,6 +2939,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -3447,6 +3477,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -3989,6 +4024,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -4489,6 +4529,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -5022,6 +5067,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -5572,6 +5622,11 @@ spec:
                                                             - receive
                                                             - transmit
                                                           type: string
+                                                        type:
+                                                          enum:
+                                                            - rate
+                                                            - line
+                                                          type: string
                                                         where:
                                                           properties:
                                                             info:
@@ -6073,6 +6128,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -6573,6 +6633,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -7106,6 +7171,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -7648,6 +7718,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -8148,6 +8223,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -8681,6 +8761,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -9239,6 +9324,11 @@ spec:
                                                   - receive
                                                   - transmit
                                                 type: string
+                                              type:
+                                                enum:
+                                                  - rate
+                                                  - line
+                                                type: string
                                               where:
                                                 properties:
                                                   info:
@@ -9739,6 +9829,11 @@ spec:
                                                             - write
                                                             - receive
                                                             - transmit
+                                                          type: string
+                                                        type:
+                                                          enum:
+                                                            - rate
+                                                            - line
                                                           type: string
                                                         where:
                                                           properties:
@@ -10241,6 +10336,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -10741,6 +10841,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -11274,6 +11379,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -11816,6 +11926,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -12316,6 +12431,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -12849,6 +12969,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -13399,6 +13524,11 @@ spec:
                                                             - receive
                                                             - transmit
                                                           type: string
+                                                        type:
+                                                          enum:
+                                                            - rate
+                                                            - line
+                                                          type: string
                                                         where:
                                                           properties:
                                                             info:
@@ -13900,6 +14030,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -14400,6 +14535,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -14933,6 +15073,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -15478,6 +15623,11 @@ spec:
                                                                       - receive
                                                                       - transmit
                                                                     type: string
+                                                                  type:
+                                                                    enum:
+                                                                      - rate
+                                                                      - line
+                                                                    type: string
                                                                   where:
                                                                     properties:
                                                                       info:
@@ -15978,6 +16128,11 @@ spec:
                                                                                 - write
                                                                                 - receive
                                                                                 - transmit
+                                                                              type: string
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
                                                                               type: string
                                                                             where:
                                                                               properties:
@@ -16529,6 +16684,11 @@ spec:
                                                                                 - transmit
                                                                               type: string
                                                                               x-kubernetes-preserve-unknown-fields: true
+                                                                            type:
+                                                                              enum:
+                                                                                - rate
+                                                                                - line
+                                                                              type: string
                                                                             where:
                                                                               properties:
                                                                                 info:

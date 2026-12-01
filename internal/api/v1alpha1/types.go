@@ -71,8 +71,11 @@ type SeriesRef struct {
 	Role     presentation.Role `json:"role,omitempty"`
 	Fill     *bool             `json:"fill,omitempty"`
 
-	Job     string             `json:"job,omitempty"`
-	Name    string             `json:"name,omitempty"`
+	Job  string `json:"job,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Type optionally asserts the discovered chart type of Job/Name, as on
+	// FamilyRef.
+	Type    string             `json:"type,omitempty"`
 	Combine *Combine           `json:"combine,omitempty"`
 	Legend  string             `json:"legend,omitempty"`
 	Match   map[string]Matcher `json:"match,omitempty"`
@@ -377,7 +380,7 @@ func (c *ChartSpec) Families() []FamilyRef {
 		if s.Combine != nil {
 			out = append(out, s.Combine.Of...)
 		} else {
-			out = append(out, FamilyRef{Job: s.Job, Name: s.Name})
+			out = append(out, FamilyRef{Job: s.Job, Name: s.Name, Type: s.Type})
 		}
 	}
 	if c.Where != nil {

@@ -179,3 +179,83 @@ func TestHistoricalSelectorCannotBroadenScope(t *testing.T) {
 		t.Fatal("missing selected model was dropped")
 	}
 }
+
+// An exporter that stops exposing a family also takes its Prometheus metadata
+// with it. A retained family without a typing naming convention is then only
+// chartable through the type the chart declares.
+func TestLastSampleUsesDeclaredTypeWithoutMetadata(t *testing.T) {
+	for _, declared := range []string{"", "line", "heatmap"} {
+		t.Run("type="+declared, func(t *testing.T) {
+			now := time.Unix(1795700000, 0).Truncate(time.Minute)
+			last := now.Add(-5 * time.Hour)
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				r.ParseForm()
+				q := r.Form.Get("query")
+				reply := func(data any) { json.NewEncoder(w).Encode(map[string]any{"status": "success", "data": data}) }
+				switch r.URL.Path {
+				case "/api/v1/status/config":
+					reply(map[string]string{"yaml": "global: {}"})
+				case "/api/v1/targets":
+					reply(map[string]any{"activeTargets": []any{}})
+				case "/api/v1/metadata":
+					reply(map[string]any{})
+				case "/api/v1/targets/metadata":
+					reply([]any{})
+				case "/api/v1/label/__name__/values":
+					reply([]string{"pbs_used"})
+				case "/api/v1/labels":
+					reply([]string{"__name__", "job", "datastore"})
+				case "/api/v1/query_range":
+					reply(map[string]any{"resultType": "matrix", "result": []any{}})
+				case "/api/v1/query":
+					if strings.Contains(q, "group by") || strings.Contains(q, "smartmon_") {
+						reply(map[string]any{"resultType": "vector", "result": []any{}})
+						return
+					}
+					ast, err := parser.NewParser(parser.Options{}).ParseExpr(q)
+					if err != nil {
+						t.Error(err)
+						http.Error(w, err.Error(), 400)
+						return
+					}
+					var span, resolution time.Duration
+					parser.Inspect(ast, func(n parser.Node, _ []parser.Node) error {
+						if m, ok := n.(*parser.SubqueryExpr); ok {
+							span, resolution = m.Range, m.Step
+						}
+						return nil
+					})
+					value, _ := strconv.ParseFloat(r.Form.Get("time"), 64)
+					end := time.UnixMilli(int64(math.Round(value * 1000)))
+					rows := []any{}
+					if last.After(end.Add(-span)) && !last.After(end) {
+						at := last
+						if resolution > 15*time.Second {
+							at = last.Truncate(resolution)
+						}
+						rows = append(rows, map[string]any{"metric": map[string]string{"job": "pbs", "datastore": "main"}, "values": [][]any{{float64(at.UnixMilli()) / 1000, "42"}}})
+					}
+					reply(map[string]any{"resultType": "matrix", "result": rows})
+				default:
+					t.Error("unexpected Prometheus request", r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			defer backend.Close()
+			ref := v1alpha1.ObjectRef{Namespace: "monitoring", Name: "prometheus"}
+			s := &Server{Registry: &catalog.Registry{Resolver: catalog.StaticResolver{ref.String(): backend.URL}}, Engine: engine.New(engine.Limits{MaxSeries: 50, MaxPoints: 2000}), MaxRange: 30 * 24 * time.Hour}
+			spec := &v1alpha1.ChartSpec{Title: "Datastore usage", Metric: &v1alpha1.FamilyRef{Job: "pbs", Name: "pbs_used", Type: declared}}
+			p := evalParams{Range: time.Hour, Width: 800, Now: now}
+			got := s.EvalChart(context.Background(), Viewer{Scope: compile.Scope{All: true}}, "pbs", spec, ref, panel.Style{}, p)
+			if declared == "line" {
+				if got.Error != nil || got.NoData == nil || got.NoData.LastAvailable != last.UnixMilli() {
+					t.Fatalf("declared type did not find the retained family's last sample: %+v; error=%+v", got, got.Error)
+				}
+				return
+			}
+			if got.Error == nil || !strings.Contains(got.Error.Message, "unsupported") {
+				t.Fatalf("untyped retained family was looked up without a usable declared type: %+v", got)
+			}
+		})
+	}
+}

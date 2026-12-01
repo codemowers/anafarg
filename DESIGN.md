@@ -562,6 +562,12 @@ finds nothing reports only its search bound. It has a 20s deadline and normal
 engine limits, with at most 50,000 returned samples per query. All-jobs charts
 keep the empty message without running the last-sample lookup.
 
+Prometheus serves metadata only for families its active targets expose, so a
+retained family whose exporter is offline has none. When such a family has no
+typing naming convention either, the `type` declared on its `metric`, `series`,
+`combine` or meter reference (`line`, `rate` or `info`) types it for the
+lookup; without a declaration it stays unsupported.
+
 Frame `noData` records the selected start/end, lookup bound and last available
 chart-result timestamp. Shared SVG/raster rendering shows the empty message and
 last-sample details; the web component preserves expanded empty states. Missing
