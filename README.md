@@ -146,6 +146,8 @@ For a multi-user installation, configure ingestion labels and admission together
 
 The base configuration is in `chart/values.yaml`, including resource requests and limits. Keep installation-specific overrides in a local `chart/values.CLUSTER.yaml` file; these files are ignored by Git. Set `image` to the complete image reference, preferably by digest. `imageRegistry` optionally prefixes short image names; `imagePullSecrets`, `env` and `secretEnv` configure registry access and runtime settings.
 
+Tags `vX.Y.Z` publish `ghcr.io/codemowers/anafarg` and the chart `oci://ghcr.io/codemowers/charts/anafarg` at version `X.Y.Z`, with the image pinned by digest. Use `oci://ghcr.io/codemowers/charts/anafarg --version X.Y.Z` in place of `./chart` below.
+
 Apply CRDs separately on installation and upgrades because Helm does not upgrade resources in `crds/`:
 
 ```sh

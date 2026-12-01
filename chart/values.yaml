@@ -1,6 +1,7 @@
-# Skaffold supplies the immutable image reference.
+# Short image names resolve under imageRegistry; Skaffold and releases supply
+# immutable references.
 image: anafarg:latest
-imageRegistry: ""
+imageRegistry: ghcr.io/codemowers
 imagePullSecrets: []
 replicaCount: 1
 nodeSelector: {}

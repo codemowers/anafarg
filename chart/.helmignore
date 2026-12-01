@@ -1,0 +1,2 @@
+# Installation-specific values stay out of chart packages and releases.
+values.*.yaml

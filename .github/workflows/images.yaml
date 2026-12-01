@@ -1,0 +1,135 @@
+name: Build and publish images
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.20.0
+      - name: Validate Helm chart
+        run: |
+          helm lint chart --strict
+          helm template anafarg chart --namespace chart-review >/dev/null
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check generated schema and YAML style
+        run: make lint-schema lint-yaml
+      - name: Vet and test Go
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Build without cgo
+        env:
+          CGO_ENABLED: '0'
+        run: go build ./...
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+      - name: Test browser modules
+        run: for test in ui/test_*.mjs; do node "$test"; done
+
+  image:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image tags
+        id: tags
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/anafarg
+        run: |
+          echo 'tags<<EOF' >> "$GITHUB_OUTPUT"
+          echo "$IMAGE:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then echo "$IMAGE:latest" >> "$GITHUB_OUTPUT"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "$IMAGE:$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; fi
+          echo EOF >> "$GITHUB_OUTPUT"
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-args: SOURCE_REVISION=${{ github.sha }}
+          platforms: linux/amd64
+          load: true
+          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.url=https://github.com/codemowers
+            org.opencontainers.image.vendor=Codemowers OÜ
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=anafarg
+          cache-to: type=gha,mode=max,scope=anafarg
+      - name: Scan image vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/anafarg:${{ github.sha }}
+          scanners: vuln
+          format: sarif
+          output: vulnerabilities.sarif
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vulnerabilities-anafarg
+          path: vulnerabilities.sarif
+
+  chart:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.20.0
+      - uses: docker/setup-buildx-action@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package chart with release image
+        env:
+          VERSION: ${{ github.ref_name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="${VERSION#v}"
+          mkdir -p "$RUNNER_TEMP/chart" "$RUNNER_TEMP/package"
+          cp -R chart/. "$RUNNER_TEMP/chart/"
+          digest="$(docker buildx imagetools inspect "ghcr.io/${OWNER}/anafarg:${VERSION}" | awk '/Digest:/ { print $2; exit }')"
+          test -n "$digest"
+          sed -i "s|^imageRegistry:.*|imageRegistry: ghcr.io/${OWNER}|" "$RUNNER_TEMP/chart/values.yaml"
+          sed -i "s|^image: anafarg:latest$|image: anafarg@${digest}|" "$RUNNER_TEMP/chart/values.yaml"
+          grep -qx "image: anafarg@${digest}" "$RUNNER_TEMP/chart/values.yaml"
+          helm lint "$RUNNER_TEMP/chart" --strict
+          helm package "$RUNNER_TEMP/chart" --destination "$RUNNER_TEMP/package" --version "$version" --app-version "$VERSION"
+          helm push "$RUNNER_TEMP/package/anafarg-$version.tgz" "oci://ghcr.io/${OWNER}/charts"
