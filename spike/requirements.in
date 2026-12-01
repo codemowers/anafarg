@@ -1,3 +1,0 @@
-Authlib>=1.6,<2
-cryptography>=46,<49
-requests>=2.32,<3
