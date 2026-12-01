@@ -15,7 +15,6 @@ kind: ClusterChart
 metadata:
   name: cluster-cpu
 spec:
-  minWidth: 360
   referenceView: adaptive
   title: CPU
   description: Non-idle CPU time against Pod requests and node capacity.
@@ -80,7 +79,6 @@ kind: ClusterChart
 metadata:
   name: cluster-memory
 spec:
-  minWidth: 360
   referenceView: adaptive
   title: Memory
   description: Non-cache used memory plus page cache, buffers and reclaimable slab, against requests and physical capacity.
@@ -169,7 +167,6 @@ kind: ClusterChart
 metadata:
   name: cluster-root-filesystem
 spec:
-  minWidth: 360
   title: Root filesystem
   description: Used and total size of each node's / filesystem.
   prometheusRef:
@@ -212,7 +209,6 @@ kind: ClusterChart
 metadata:
   name: node-cpu
 spec:
-  minWidth: 480
   referenceView: adaptive
   title: CPU by node
   prometheusRef:
@@ -249,7 +245,6 @@ kind: ClusterChart
 metadata:
   name: node-memory
 spec:
-  minWidth: 480
   referenceView: adaptive
   title: Memory by node
   description: Sum of container working sets by node, without a separate cache layer; gray reference shows physical capacity.
@@ -292,7 +287,6 @@ kind: ClusterChart
 metadata:
   name: node-network
 spec:
-  minWidth: 480
   title: Network by node
   description: Receive and transmit throughput, excluding loopback and virtual interfaces.
   prometheusRef:
@@ -330,7 +324,6 @@ kind: ClusterChart
 metadata:
   name: node-disk-ssd
 spec:
-  minWidth: 480
   title: Solid-state disk throughput
   description: NVMe, SSD and eMMC whole disks by node; reads above, writes below.
   prometheusRef:
@@ -391,7 +384,6 @@ kind: ClusterChart
 metadata:
   name: node-disk-ssd-iops
 spec:
-  minWidth: 480
   title: Solid-state disk IOPS
   description: Completed read and write operations on NVMe, SSD and eMMC whole disks by node.
   prometheusRef:
@@ -453,7 +445,6 @@ kind: ClusterChart
 metadata:
   name: node-disk-hdd
 spec:
-  minWidth: 480
   title: Spinning disk throughput
   description: Rotational whole disks by node; reads above, writes below.
   prometheusRef:
@@ -513,7 +504,6 @@ kind: ClusterChart
 metadata:
   name: node-disk-hdd-iops
 spec:
-  minWidth: 480
   title: Spinning disk IOPS
   description: Completed read and write operations on rotational whole disks by node.
   prometheusRef:
@@ -574,7 +564,6 @@ kind: ClusterChart
 metadata:
   name: node-ready
 spec:
-  minWidth: 480
   title: Node readiness
   prometheusRef:
     namespace: monitoring
@@ -597,7 +586,6 @@ kind: ClusterChart
 metadata:
   name: fullest-volumes
 spec:
-  minWidth: 320
   title: Volumes
   description: PersistentVolumeClaims fullest first, by the larger of space and inode use.
   prometheusRef:
@@ -641,7 +629,6 @@ kind: ClusterChart
 metadata:
   name: node-filesystems
 spec:
-  minWidth: 480
   title: Node filesystems
   description: Space and inode use of each node's real filesystems, fullest first.
   prometheusRef:
@@ -695,7 +682,6 @@ kind: ClusterChart
 metadata:
   name: namespace-cpu
 spec:
-  minWidth: 360
   referenceView: adaptive
   title: CPU
   description: Container CPU usage against requests, limits and ResourceQuota.
@@ -763,7 +749,6 @@ kind: ClusterChart
 metadata:
   name: namespace-memory
 spec:
-  minWidth: 360
   referenceView: adaptive
   title: Memory
   description: Container working set against requests, limits and ResourceQuota.
@@ -832,7 +817,6 @@ kind: ClusterChart
 metadata:
   name: namespace-storage
 spec:
-  minWidth: 360
   title: Persistent volumes
   description: Bytes used in mounted claims against requested capacity and ResourceQuota.
   prometheusRef:
@@ -865,7 +849,6 @@ kind: ClusterChart
 metadata:
   name: pod-cpu
 spec:
-  minWidth: 480
   title: CPU by Pod
   prometheusRef:
     namespace: monitoring
@@ -898,7 +881,6 @@ kind: ClusterChart
 metadata:
   name: pod-memory
 spec:
-  minWidth: 480
   title: Memory by Pod
   prometheusRef:
     namespace: monitoring
@@ -930,7 +912,6 @@ kind: ClusterChart
 metadata:
   name: pod-network
 spec:
-  minWidth: 480
   title: Network by Pod
   description: Pod network namespace throughput, deduplicated by interface.
   prometheusRef:
@@ -969,7 +950,6 @@ kind: ClusterChart
 metadata:
   name: pod-cpu-throttling
 spec:
-  minWidth: 480
   title: CPU throttling
   description: Throttled share per container, stacked; totals may exceed 100%.
   prometheusRef:
@@ -1006,7 +986,6 @@ kind: ClusterChart
 metadata:
   name: pod-phase
 spec:
-  minWidth: 480
   title: Pod phase
   prometheusRef:
     namespace: monitoring
@@ -1033,7 +1012,6 @@ kind: ClusterChart
 metadata:
   name: pod-restarts
 spec:
-  minWidth: 480
   title: Container restarts
   prometheusRef:
     namespace: monitoring
@@ -1060,7 +1038,6 @@ kind: ClusterChart
 metadata:
   name: node-uptime
 spec:
-  minWidth: 320
   title: Node uptime
   prometheusRef:
     namespace: monitoring
@@ -1076,7 +1053,6 @@ kind: ClusterChart
 metadata:
   name: minio-bucket-usage
 spec:
-  minWidth: 320
   title: MinIO bucket usage
   description: Stored bytes per bucket, deduplicated across MinIO pods.
   prometheusRef:
@@ -1105,83 +1081,3 @@ spec:
       capacity:
         job: minio
         name: minio_bucket_quota_total_bytes
----
-# ---------- GPU (drm-exporter) ----------
-apiVersion: anafarg.codemowers.io/v1alpha1
-kind: ClusterChart
-metadata:
-  name: gpu-memory
-spec:
-  minWidth: 360
-  title: GPU memory
-  description: GPU memory in use against the pool size, per node and pool. Integrated GPUs report shared system memory (smem).
-  prometheusRef:
-    namespace: monitoring
-    name: prometheus
-  unit: bytes
-  aggregate:
-    op: sum
-    by:
-      - node
-      - pool
-  colorBy:
-    - node
-  series:
-    - job: drm-exporter
-      name: drm_memory_used_bytes
-      role: usage
-    - job: drm-exporter
-      name: drm_memory_total_bytes
-      role: capacity
----
-apiVersion: anafarg.codemowers.io/v1alpha1
-kind: ClusterChart
-metadata:
-  name: gpu-utilization
-spec:
-  minWidth: 360
-  title: GPU engine utilisation
-  description: Busy fraction of each GPU engine (gpu compute/graphics, vcn video).
-  prometheusRef:
-    namespace: monitoring
-    name: prometheus
-  metric:
-    job: drm-exporter
-    name: drm_engine_utilization_ratio
-  unit: ratio
-  min: 0
-  max: 1
-  aggregate:
-    op: max
-    by:
-      - node
-      - engine
----
-apiVersion: anafarg.codemowers.io/v1alpha1
-kind: ClusterChart
-metadata:
-  name: gpu-frequency
-spec:
-  minWidth: 360
-  title: GPU clock
-  description: Actual clock frequency per domain against its maximum.
-  prometheusRef:
-    namespace: monitoring
-    name: prometheus
-  unit: hertz
-  aggregate:
-    op: max
-    by:
-      - node
-      - domain
-  series:
-    - job: drm-exporter
-      name: drm_frequency_hertz
-      match:
-        kind: actual
-      role: usage
-    - job: drm-exporter
-      name: drm_frequency_hertz
-      match:
-        kind: max
-      role: capacity

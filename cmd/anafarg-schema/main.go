@@ -71,11 +71,6 @@ func syncSchema(schema object, t reflect.Type, depth int) {
 		} else {
 			delete(schema, "required")
 		}
-		if t.Name() == "NoDataPolicy" {
-			p := obj(props, "maxLookback")
-			p["maxLength"] = 32
-			p["description"] = "Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange."
-		}
 		if t.Name() == "ChartSpec" {
 			if depth == 0 {
 				schema["x-kubernetes-validations"] = []any{object{"rule": "[has(self.metric), has(self.series), has(self.combine), has(self.meters)].filter(x, x).size() == 1", "message": "a chart needs exactly one source"}}

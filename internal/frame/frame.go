@@ -174,7 +174,6 @@ type NoData struct {
 	SelectedEnd   int64  `json:"selectedEnd"`
 	MaxLookback   int64  `json:"maxLookback"`
 	LastAvailable int64  `json:"lastAvailable,omitempty"`
-	Historical    bool   `json:"historical,omitempty"`
 	Message       string `json:"message,omitempty"`
 }
 

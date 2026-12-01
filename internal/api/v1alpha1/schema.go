@@ -7,7 +7,6 @@ import (
 
 // EnumValues is shared by runtime validation, CRD generation and explorer options.
 var EnumValues = map[string][]string{
-	"NoDataPolicy.fallback":   {"latest"},
 	"FamilyRef.type":          {"rate", "line", "heatmap", "state", "info"},
 	"ChartSpec.referenceView": {"overlay", "strip", "adaptive"},
 	"ChartSpec.view":          {"cumulative", "latest", "mean", "quantile"},

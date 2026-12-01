@@ -33,17 +33,21 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.podSecurityContext }}
       securityContext:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: anafarg
           image: {{ include "anafarg.image" . | quote }}
-          {{- with .Values.securityContext }}
           securityContext:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 8787
@@ -77,6 +81,7 @@ spec:
               value: {{ .Values.display.tls.mode | quote }}
             {{- end }}
             {{- if .Values.oidc.enabled }}
+            {{- if .Values.oidc.passmower.enabled }}
             {{- $secret := printf "oidc-client-%s-owner-secrets" (include "anafarg.name" .) }}
             {{- range $key := list "OIDC_IDP_URI" "OIDC_CLIENT_ID" "OIDC_CLIENT_SECRET" "OIDC_CLIENT_URI" "OIDC_AVAILABLE_SCOPES" }}
             - name: {{ $key }}
@@ -84,6 +89,21 @@ spec:
                 secretKeyRef:
                   name: {{ $secret }}
                   key: {{ $key }}
+            {{- end }}
+            {{- else }}
+            - name: OIDC_ISSUER_URL
+              value: {{ required "oidc.issuerURL is required when oidc.passmower.enabled is false" .Values.oidc.issuerURL | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ required "oidc.clientID is required when oidc.passmower.enabled is false" .Values.oidc.clientID | quote }}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "oidc.existingSecret is required when oidc.passmower.enabled is false" .Values.oidc.existingSecret | quote }}
+                  key: {{ required "oidc.clientSecretKey must not be empty" .Values.oidc.clientSecretKey | quote }}
+            - name: OIDC_CLIENT_URI
+              value: {{ include "anafarg.uri" . | quote }}
+            - name: OIDC_AVAILABLE_SCOPES
+              value: {{ join " " .Values.oidc.scopes | quote }}
             {{- end }}
             {{- with .Values.auth.allowedClientIDs }}
             - name: ALLOWED_CLIENT_IDS

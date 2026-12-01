@@ -10,12 +10,11 @@ import (
 // Item is resolved layout data. Intrinsic chart dimensions are resolved
 // before layout, rather than appearing as duplicate fields in the CRD.
 type Item struct {
-	ID       string  `json:"id,omitempty"`
-	Height   int     `json:"height,omitempty"`
-	Weight   float64 `json:"weight,omitempty"`
-	MinWidth int     `json:"minWidth,omitempty"`
-	Heading  string  `json:"heading,omitempty"`
-	Row      *Row    `json:"row,omitempty"`
+	ID      string  `json:"id,omitempty"`
+	Height  int     `json:"height,omitempty"`
+	Weight  float64 `json:"weight,omitempty"`
+	Heading string  `json:"heading,omitempty"`
+	Row     *Row    `json:"row,omitempty"`
 	// Stack is an indivisible group inside a row, used by repetition.
 	Stack []Item `json:"stack,omitempty"`
 }
@@ -24,8 +23,11 @@ type Row struct {
 }
 
 const (
-	DefaultHeight   = 280
-	DefaultMinWidth = 320
+	DefaultHeight = 280
+	// PanelMinWidthEm is the shared readability minimum. Browsers resolve it
+	// against their inherited font; raster layouts use the default UI font.
+	PanelMinWidthEm = 24
+	BaseFontSize    = 14
 	Gap             = 16
 	HeadingHeight   = 30
 	// CollapsedHeight is a panel that matched no series: its title line.
@@ -66,24 +68,17 @@ type Box struct {
 }
 
 type leaf struct {
-	id       string
-	heading  string
-	height   float64
-	minWidth float64
-	weight   float64
-	stack    []Item
+	id      string
+	heading string
+	height  float64
+	weight  float64
+	stack   []Item
 }
 
 func toLeaf(it Item) leaf {
-	l := leaf{id: it.ID, heading: it.Heading, height: float64(it.Height), minWidth: float64(it.MinWidth), weight: it.Weight, stack: it.Stack}
-	if it.Stack != nil {
-		l.minWidth = float64(minimumWidth(it.Stack))
-	}
+	l := leaf{id: it.ID, heading: it.Heading, height: float64(it.Height), weight: it.Weight, stack: it.Stack}
 	if l.height <= 0 {
 		l.height = DefaultHeight
-	}
-	if l.minWidth <= 0 {
-		l.minWidth = DefaultMinWidth
 	}
 	if l.weight <= 0 {
 		l.weight = 1
@@ -112,20 +107,6 @@ func Compute(stack []Item, width float64) ([]Box, float64) {
 	return compute(stack, width, 1)
 }
 
-func minimumWidth(stack []Item) int {
-	w := DefaultMinWidth
-	for _, it := range stack {
-		if it.Stack != nil {
-			w = max(w, minimumWidth(it.Stack))
-		}
-		if it.Row != nil {
-			w = max(w, minimumWidth(it.Row.Children))
-		}
-		w = max(w, it.MinWidth)
-	}
-	return w
-}
-
 func compute(stack []Item, width, scale float64) ([]Box, float64) {
 	var boxes []Box
 	y := 0.0
@@ -137,7 +118,7 @@ func compute(stack []Item, width, scale float64) ([]Box, float64) {
 			// Greedy line: as many children as fit at their minimum width.
 			n, used := 0, 0.0
 			for n < len(row) {
-				need := row[n].minWidth
+				need := float64(PanelMinWidthEm * BaseFontSize)
 				if n > 0 {
 					need += Gap
 				}
@@ -162,7 +143,7 @@ func compute(stack []Item, width, scale float64) ([]Box, float64) {
 				clamped := false
 				share := remaining / remainingWeight
 				for i, l := range line {
-					minimum := math.Min(l.minWidth, width)
+					minimum := math.Min(PanelMinWidthEm*BaseFontSize, width)
 					if !fixed[i] && share*l.weight < minimum {
 						widths[i], fixed[i] = minimum, true
 						remaining -= minimum
@@ -220,7 +201,6 @@ func compute(stack []Item, width, scale float64) ([]Box, float64) {
 			place([]leaf{toLeaf(it)}, it.Weight)
 		case it.ID != "":
 			l := toLeaf(it)
-			l.minWidth = width
 			place([]leaf{l}, it.Weight)
 		}
 	}

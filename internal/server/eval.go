@@ -108,7 +108,6 @@ func (s *Server) expandItems(ctx context.Context, d *v1alpha1.ClusterDashboard, 
 					p.Spec = &spec
 				}
 				if p.Spec != nil {
-					it.MinWidth = p.Spec.MinWidth
 					ref, err := s.promRef(p.Spec.PrometheusRef, d.Spec.PrometheusRef)
 					if err != nil {
 						p.Error = err.Error()
@@ -177,7 +176,7 @@ func (s *Server) expandCatalog(ctx context.Context, e *Expanded, d *v1alpha1.Clu
 		spec := &v1alpha1.ChartSpec{Metric: &v1alpha1.FamilyRef{Job: cat.Job, Name: name}}
 		e.Panels[id] = &Panel{ID: id, Spec: spec, Ref: ref}
 		e.Order = append(e.Order, id)
-		children = append(children, layout.Item{ID: id, MinWidth: cat.MinWidth, Height: it.Height})
+		children = append(children, layout.Item{ID: id, Height: it.Height})
 	}
 	if len(children) == 0 {
 		return nil

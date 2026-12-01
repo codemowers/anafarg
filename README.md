@@ -1,10 +1,10 @@
 # Anafarg
 
-Declarative Prometheus dashboards for Kubernetes. Administrators install `ClusterChart` and `ClusterDashboard` resources that name discovered metric families. Anafarg compiles them to PromQL that is checked and scoped to each viewer. It renders every output with one Go renderer: SVG in the browser, embeddable components for Driftmower, PNG/MJPEG for old browsers and media players, and a Linux framebuffer helper.
+Declarative Prometheus dashboards for Kubernetes. Administrators install `ClusterChart` and `ClusterDashboard` resources that name discovered metric families. Anafarg compiles them to PromQL that is checked and scoped to each viewer. It renders every output with one Go renderer: SVG in the browser, embeddable web components, PNG/MJPEG for old browsers and media players, and a Linux framebuffer helper.
 
-[DESIGN.md](DESIGN.md) is the design; [chart/files](chart/files) contains the maintained resources. `/explore` is the metric explorer; the Python spike in `spike/` remains the reference for info-join suggestions.
+[DESIGN.md](DESIGN.md) describes the architecture; [Metric visualization and dashboards](docs/visualization.md) specifies metric types, rendering and Explore breakdowns. [chart/files](chart/files) contains bundled resources; [examples](examples/README.md) contains optional dashboards. `/explore` is the metric explorer.
 
-Explore metric controls are grouped into Filters, Data and Display. **Split charts** produces one chart per label value, including independent histogram heatmaps (for example, PMR `channel` or speaker `instance`). Splitting happens before aggregation and pooling, keeps the same authorization as the combined chart, and shows up to 24 groups at once. Filter labels to narrow larger selections. Splits and other view choices are recorded in the URL. YAML export produces a `ClusterChart` for a combined view or a repeated `ClusterDashboard` for a split view; queries and diagnostics are available below the charts.
+Explore metric controls are grouped into Filters, Data and Display. **Split charts** produces one chart per label value, including independent histogram heatmaps. Splitting happens before aggregation and pooling, keeps the same authorization as the combined chart, and shows up to 24 groups at once. Filter labels to narrow larger selections. Splits and other view choices are recorded in the URL. YAML export produces a `ClusterChart` for a combined view or a repeated `ClusterDashboard` for a split view; queries and diagnostics are available below the charts.
 
 The dashboard list keeps every installed dashboard visible. Dashboards whose required jobs are absent from their Prometheus catalog appear gray and sort below available dashboards, with the missing jobs named on the card. Optional overlay sources do not affect availability; discovery failures are reported as unknown availability rather than missing exporters.
 
@@ -20,34 +20,32 @@ The bundled `/dashboards/alerts` dashboard puts critical alerts first, followed 
 
 Everything is pure Go (`CGO_ENABLED=0`).
 
-## Compared to Grafana
+## Compared to Grafana and Perses
 
-Anafarg is narrower than Grafana by design: Prometheus metrics on Kubernetes, defined in Git, viewed by people whose access Kubernetes already knows.
+Grafana and Perses both support dashboards as code. Anafarg focuses on discovered Prometheus metric semantics, Kubernetes namespace authorization and shared rendering across browsers and displays.
 
-| | Grafana | Anafarg |
-| --- | --- | --- |
-| Building a chart | Write PromQL, pick a visualisation, set units and legends by hand | Metric types, units and the right chart (rate, line, heatmap, state, table) are discovered from Prometheus metadata and naming; a chart names `{job, metric}` plus typed refinements |
-| Source of truth | Its own database. Dashboards and alert rules edited in the browser live there, outside Git; grafana-operator copies CRDs into Grafana through its API, so Git and the UI drift | `ClusterChart`/`ClusterDashboard` CRDs are watched directly and live the moment `kubectl apply` or Argo CD writes them. There is no browser editing, so Git is the only state |
-| Alerting | Grafana-managed alert rules, edited in the browser and stored in its database | Already declarative without Anafarg: `PrometheusRule` resources evaluated by Prometheus, routed by Alertmanager and its `AlertmanagerConfig`, reviewed like any other manifest. Anafarg only charts the result |
-| State | SQLite/PostgreSQL with schema migrations on upgrade and slow cold starts | No database. Restart is ready within a second; replicas are independent |
-| Access control | A parallel model of orgs, teams, folders and data source permissions, mapped from IdP groups and kept in sync by hand | Kubernetes RBAC: `get` on the dashboard, Pods visible only in namespaces where you may `list pods`, monitor `get` for the explorer. Enforced on every PromQL selector before it reaches Prometheus |
-| Who sees what | Anyone who can view a dashboard sees everything its queries return | The same dashboard shows each viewer only their namespaces' series |
-| Old and small screens | A large JavaScript application; struggles on older smart TVs and low-end devices | One Go renderer draws SVG for browsers and the same picture as PNG/MJPEG: plain HTML for Firefox 3.5 or an old TV browser, `anafarg-fb` for a Linux framebuffer, unlisted links for wall displays without accounts |
-| Memory, measured on a production cluster | 1425 MiB working set (Grafana 13.1 pod, including its public-dashboards sidecar) | 9 MiB idle, 61 MiB peak over a day of deploys and heavy explorer queries |
-| Client | A large JavaScript application | A 59 KB (17 KB gzipped) dependency-free UI, or no JavaScript at all on legacy displays |
-| Repeated queries | Re-queries the whole range on every refresh | Step-aligned incremental queries: a refresh fetches only the last few minutes, shared across viewers with the same scope |
-| Embedding | iframes with their own login | `<anafarg-dashboard>` web components with the host's token and context (Driftmower) |
+| | Grafana | Perses | Anafarg |
+| --- | --- | --- | --- |
+| Scope | Broad datasource ecosystem for metrics and other data. [Datasources](https://grafana.com/docs/grafana/latest/datasources/) | Prometheus metrics, Tempo traces, Loki logs and Pyroscope profiles through plugins. [Overview](https://perses.dev/docs/perses/latest/overview/) | Prometheus metrics on Kubernetes. |
+| Chart definition | Datasource queries and panel configuration. | Panel and query plugins, with PromQL for Prometheus panels. [Dashboard model](https://perses.dev/docs/perses/latest/concepts/dashboard/) | Discovered `{job, metric}` families with typed refinements; inferred rate, units, histogram, state and information views. |
+| GitOps and state | Provisioning imports dashboards into its database; source updates overwrite provisioned UI edits. [Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/) | CUE/Go SDKs, validation and CLI workflows; the operator synchronizes dashboard/datasource CRDs to Perses instances. [Dashboard as code](https://perses.dev/docs/perses/latest/concepts/dashboard-as-code/), [operator](https://github.com/perses/perses-operator) | Watches ClusterChart and ClusterDashboard resources directly; no dashboard database or synchronization operator. |
+| Editing | UI editing, with configurable restrictions for provisioned dashboards. [Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/) | UI or code. [Dashboards](https://perses.dev/docs/perses/latest/concepts/dashboard/) | Manifest edits; Explore exports chart or repeated-dashboard YAML. |
+| Authorization | Organization, team and resource permissions; datasource and label-based controls depend on edition and configuration. [Access controls](https://grafana.com/docs/grafana/latest/administration/data-source-management/) | Project/global roles and bindings; optional Kubernetes RBAC for namespaces, dashboard CRDs and datasource CRDs. [Authorization](https://perses.dev/docs/perses/latest/concepts/authorization/) | Resource access plus per-selector namespace scoping from the viewer's `list pods` permissions; monitor access additionally gates Explore. |
+| Embedding | Panel iframes, subject to deployment and authentication settings. [Sharing](https://grafana.com/docs/grafana/latest/visualizations/dashboards/share-dashboards-panels/) | React/npm components for panels and dashboards. [Embedding](https://perses.dev/docs/perses/latest/embedding-panels/) | Dependency-free chart and dashboard web components with host token and variable bindings. |
+| Display rendering | Browser dashboard application and panels. | Browser panel plugins and embeddable components. | One Go renderer for browser SVG, PNG, MJPEG and Linux framebuffer output. |
 
-Deliberately missing: logs and traces, data sources other than Prometheus, plugins, and editing in the browser. Editing in the browser is state outside Git; to change a dashboard, change its manifest. The explorer helps by generating the ClusterChart YAML for whatever you are looking at.
-
-
+Anafarg deliberately omits logs, traces, other datasource types, plugins and browser editing. To change a dashboard, change its manifest.
 
 ## Local development
 
-With the laptop Prometheus port-forward on `127.0.0.1:19090`, you can run without Kubernetes or a login:
+Forward your Prometheus service to a local port, then run without Kubernetes or a login:
 
 ```sh
-go build -o .build/anafarg ./cmd/anafarg
+kubectl -n monitoring port-forward svc/prometheus-operated 19090:9090
+```
+
+```sh
+CGO_ENABLED=0 go build -o .build/anafarg ./cmd/anafarg
 .build/anafarg -listen 127.0.0.1:8788 -display-listen 127.0.0.1:8789 \
   -auth-mode anonymous -no-kube \
   -resources chart/files \
@@ -81,7 +79,7 @@ Useful URLs:
 <anafarg-chart src="https://anafarg.example" name="node-cpu" height="240"></anafarg-chart>
 ```
 
-- **Authentication:** set `element.getToken = async () => token` with a Passmower access token for Anafarg's audience. The calling origin must be in `allowedOrigins`.
+- **Authentication:** set `element.getToken = async () => token` with an issuer-signed JWT access token for Anafarg's audience. The calling origin must be in `allowedOrigins`.
 - **Variables:** those bound in `vars` are hidden; the others stay selectable.
 - **Errors:** RBAC denials render inside the panel.
 
@@ -102,12 +100,11 @@ CGO_ENABLED=0 GOARCH=arm64 go build -o anafarg-fb ./cmd/anafarg-fb
 
 ```sh
 $ ./anafarg-fb -discover -windowed -slide 2
-# admin@cluster.example.org ClusterDashboardLink cluster-resources-wall -> cluster-resources (15/15 charts)
-# laptop: no Anafarg link resources
+# production ClusterDashboardLink cluster-resources-wall -> cluster-resources (15/15 charts)
 ./anafarg-fb \
   -windowed \
   -slide 2 \
-  -url https://anafarg.example.org/d/q2BXNPQXLFKRnAg3/
+  -url https://anafarg.example/d/TOKEN/
 ```
 
 Links whose `Ready` is `False` are listed as skipped. Contexts that need an interactive login time out after 20 seconds; log in with kubectl first.
@@ -130,192 +127,81 @@ When Anafarg is unreachable, the helper keeps the last view and marks it offline
 docker build -t anafarg:local .
 ```
 
-The image is `scratch` with one static binary, running as UID 65532 on ports 8787 (main) and 8789 (display). CA trust is mounted at runtime by the cluster's admission policy, and tzdata is embedded for `TIMEZONE`.
+The image is `scratch` with one static binary, running as UID 65532 on ports 8787 (main) and 8789 (display). Provide CA trust at runtime for HTTPS connections; tzdata is embedded for `TIMEZONE`.
 
 ## Kubernetes deployment
 
-These must already exist: the namespace, the Prometheus Operator, a `Prometheus` resource, the Passmower operator, the Ingress controller, the certificate issuer and the trust bundle.
+These must already exist: the namespace, the Prometheus Operator and a `Prometheus` resource. Configure an Ingress controller, certificate issuer and CA trust for the installation. Authentication requires an OIDC provider; the default Passmower integration also requires its operator and OIDCClient CRD.
 
 The chart installs:
 
 - the CRDs (`chart/crds`)
 - the Deployment, Service, ServiceAccount and Ingress
-- the OIDCClient
+- the Passmower OIDCClient when `oidc.enabled` and `oidc.passmower.enabled` are true
 - the ServiceAccount's RBAC: create SubjectAccessReviews, watch namespaces and the Anafarg kinds, read Prometheus resources and monitors; the link key Secret is mounted, not read
 - the `anafarg-viewer` ClusterRole bound to `system:authenticated`
 - optionally, the bundled dashboards (`provision.dashboards`), the `cluster-resources-wall` link (`provision.links`) and the display Service
 
-For a multi-user installation, configure ingestion labels and admission together with `AUTH_MODE=rbac`. See [RBAC-aligned monitoring](#rbac-aligned-monitoring) below for the label contract, exporter configuration, trust boundaries and checks.
+For a multi-user installation, configure ingestion labels and admission together with `AUTH_MODE=rbac`. See [Prometheus multitenancy](docs/prometheus-multitenancy.md) for namespace enforcement, scrape classes, node-exporter and workload labels, admission controls, and authorization checks.
 
-The chart follows `../tyt`: base values in `chart/values.yaml`, installation settings in a Git-ignored `chart/values.CLUSTER.yaml`, and Skaffold supplies the complete image reference. `imageRegistry` optionally prefixes short image names. `imagePullSecrets`, `env` and `secretEnv` work as before.
+The base configuration is in `chart/values.yaml`, including resource requests and limits. Keep installation-specific overrides in a local `chart/values.CLUSTER.yaml` file; these files are ignored by Git. Set `image` to the complete image reference, preferably by digest. `imageRegistry` optionally prefixes short image names; `imagePullSecrets`, `env` and `secretEnv` configure registry access and runtime settings.
 
-```sh
-docker login REGISTRY
-skaffold run
-```
-
-Skaffold reads the target context and `SKAFFOLD_DEFAULT_REPO` from `skaffold.env` and installation values from `chart/values.local.yaml`; both are ignored by Git. Namespace `monitoring`, Helm release `anafarg`. The build uses Docker/BuildKit with OCI media types and no provenance/SBOM indexes. Skaffold applies CRDs server-side before upgrading the existing Helm release with `--reset-values`; deployments use the resolved image digest. `skaffold dev` removes its Helm release on exit.
-
-With Helm directly:
+Apply CRDs separately on installation and upgrades because Helm does not upgrade resources in `crds/`:
 
 ```sh
+kubectl --context "$KUBE_CONTEXT" apply --server-side -f chart/crds/
 helm upgrade --install anafarg ./chart \
   --kube-context "$KUBE_CONTEXT" \
   --namespace monitoring \
+  --reset-values \
   -f chart/values.CLUSTER.yaml \
   --set-string image="$IMAGE_REFERENCE" \
   --wait --timeout 5m
 ```
 
-`ingress.host` defaults to the release name. The OIDCClient's URLs derive from it; `oidc.useIngressRef=true` needs Passmower ingress discovery. The chart reads Passmower's `oidc-client-<release>-owner-secrets`. Restart the Deployment after credentials rotate:
+Skaffold reads the target context from `skaffold.env` (see `skaffold.env.example`) and installation values from `chart/values.local.yaml`; both are ignored by Git. `SKAFFOLD_DEFAULT_REPO` selects the image registry. Builds use Docker/BuildKit with OCI media types and no provenance/SBOM indexes; deployments use the resolved image digest. `skaffold dev` removes its Helm release on exit.
+
+`ingress.host` defaults to the release name. Set `oidc.uri` to the public application URL when hostname expansion or an external Ingress supplies the actual hostname.
+
+OIDC uses provider discovery, Authorization Code with PKCE and a backend cookie session. The provider must support a confidential web client and HTTPS callback at `<oidc.uri>/auth/callback`. The browser receives no tokens. Bearer embedding requires issuer-signed JWT access tokens with Anafarg's audience; opaque access tokens are not supported.
+
+`oidc.passmower.enabled` defaults to `true`: the chart creates a Passmower OIDCClient and reads its generated `oidc-client-<release>-owner-secrets` Secret. `oidc.useIngressRef=true` requires Passmower ingress discovery. `oidc.displayName`, `oidc.allowedGroups` and `oidc.useIngressRef` configure this integration.
+
+For another OIDC provider, register the client and store its secret in a Kubernetes Secret in the release namespace, then configure:
+
+```yaml
+oidc:
+  enabled: true
+  passmower:
+    enabled: false
+  uri: https://anafarg.example
+  issuerURL: https://identity.example
+  clientID: anafarg
+  existingSecret: anafarg-oidc
+  clientSecretKey: client-secret
+  scopes:
+    - openid
+    - profile
+    - email
+```
+
+This disables the Passmower resource and generated Secret references. Add provider-specific scopes, such as `groups`, when required for Kubernetes claim mapping. In `rbac` mode, configure `auth.kubernetes` to match kube-apiserver; `auth.mode: oidc` grants every verified login read access to everything. `oidc.enabled: false` disables OIDC entirely and requires anonymous mode.
+
+Restart the Deployment after credentials rotate; sessions derived from the previous client secret are invalidated:
 
 ```sh
 kubectl --context "$KUBE_CONTEXT" -n monitoring rollout restart deployment/anafarg
 ```
-
-## RBAC-aligned monitoring
-
-The recommended setup is a platform-managed, queryable Prometheus behind Anafarg in `rbac` mode. Kubernetes decides which namespaces a person may read; Prometheus Operator and admission establish trustworthy series labels; Anafarg applies that person's scope to every query. Namespace ownership must be established before ingestion. A dashboard filter or a hidden legend label cannot establish it afterwards.
-
-| Layer | Responsibility |
-| --- | --- |
-| Kubernetes RBAC and OIDC | Identify the caller consistently with kube-apiserver; authorize dashboard access and `list pods` in each namespace. |
-| Prometheus resource | Choose which monitors/rules are accepted, enforce tenant namespace labels, declare trusted exceptions and a default scrape class. |
-| Admission and namespace ownership | Restrict monitor/rule configuration so tenant authors cannot bypass the label contract or use the shared scraper's privileges. |
-| Exporters and monitor relabelings | Describe the resource being measured: its real namespace, stable node identity, device and other dimensions. |
-| Anafarg | Check resource access, derive namespace scope with SubjectAccessReviews, and validate exact job and namespace matchers on every selector, including joins and label lookups. |
-| Network access | Keep unfiltered Prometheus access restricted to trusted backends and administrators; prevent a direct-query bypass around Anafarg. |
-
-### Label contract: resource namespace, exporter job, stable node
-
-For trusted platform exporters, `namespace` means the namespace of the **resource described by the sample**. It is not the namespace where the exporter Pod or monitor happens to run. For tenant-authored monitors, the operator stamps the monitor's own namespace onto their samples, regardless of what the target claims.
-
-| Series | Expected labels | Private dashboard visibility in `rbac` mode |
-| --- | --- | --- |
-| Node CPU, RAM, disks; DRM GPU usage | Stable `node`; no `namespace` | Every viewer authorized to read that dashboard, even without namespace access. |
-| kube-state-metrics Pod requests/limits | The Pod's `namespace` and `pod` | Viewers who may `list pods` in that namespace. |
-| kube-state-metrics node information | Stable `node`; no `namespace` | Every authorized dashboard viewer. One exporter job can contain both node and namespaced series. |
-| kubelet/cAdvisor container usage | The workload's `namespace`, `pod` and `container` | Viewers who may `list pods` in the workload namespace. |
-| Application metrics from a monitor in `shop` | Operator-enforced `namespace="shop"`; job owned by `shop` | Viewers who may `list pods` in `shop`. |
-| Platform recording rules | Preserve the subject namespace for tenant results; deliberately omit it only for shared cluster results | Determined by the stored output labels, just like raw metrics. |
-
-An absent or empty namespace is intentionally shared in private dashboard queries. Removing it from tenant data would publish that data to every dashboard viewer. Conversely, attaching `namespace="kube-system"` to node-exporter metrics would hide those node metrics from viewers without access to `kube-system`.
-
-Keep `job` as the scrape-source identity. Give tenant jobs a namespace-qualified name such as `shop/api`; preserve established platform jobs such as `kube-state-metrics` and `monitoring/node-exporter`. Charts reference the discovered job exactly. Use `node` for a stable Kubernetes node name, `instance` for the scrape endpoint, and `pod`/`container` for workloads where they are genuine dimensions. Presentation may shorten names, but does not change authorization. Fix labels in the monitor, not through dashboard-specific query relabeling.
-
-`cluster` and `region` are platform-controlled Prometheus external labels and routing context, not replacements for namespace authorization. They need not be attached to every local sample.
-
-### Prometheus Operator: enforcement and narrowly trusted exceptions
-
-Set `spec.enforcedNamespaceLabel: namespace`. The operator enforces the originating namespace for selected tenant scrape objects and rules; `excludedFromEnforcement` exempts explicitly trusted objects. Its namespace-enforcement metric relabeling runs after scrape-class and monitor metric relabelings. See the [Operator API reference](https://prometheus-operator.dev/docs/api-reference/api/) for the installed version's fields and ordering.
-
-Prefer named-object exceptions. A whole-namespace exception is appropriate only when administrators exclusively control all monitors and rules there. Creating a monitor in an exempt namespace is a privileged operation, even if the monitor itself is namespaced. Keep exemption lists, scrape-class trust lists and admission exemptions consistent; adding an ordinary application namespace to those lists grants ingestion authority, not just read access.
-
-The following is a `Prometheus.spec` fragment. It exempts the node-exporter monitor used below; add separate, reviewed exceptions for the actual kube-state-metrics, kubelet and platform-rule objects in the installation. The scrape-class example treats `monitoring` and `kube-system` as administrator-owned target namespaces; adapt the list to the cluster.
-
-```yaml
-enforcedNamespaceLabel: namespace
-excludedFromEnforcement:
-  - group: monitoring.coreos.com
-    resource: podmonitors
-    namespace: monitoring
-    name: node-exporter
-scrapeClasses:
-  - name: namespaced-jobs
-    default: true
-    relabelings:
-      - sourceLabels: [__meta_kubernetes_namespace]
-        regex: monitoring|kube-system
-        targetLabel: __tmp_trusted_namespace
-        replacement: "true"
-      - sourceLabels: [__tmp_trusted_namespace, __meta_kubernetes_namespace, job]
-        separator: ";"
-        regex: ";([^;]+);([^/;]+)"
-        targetLabel: job
-        replacement: "$1/$2"
-```
-
-The default class runs before monitor-specific relabelings. It prefixes jobs outside the trusted target namespaces and leaves already namespace-qualified jobs alone. This requires admission to keep tenant monitors in their own namespace and prevent them from replacing or removing the resulting job label or opting into another scrape class. Check the generated Prometheus configuration as well as the CR: the trust decision here uses discovered target namespace metadata, whereas enforcement exclusions identify the monitor or rule object.
-
-Do not enable global `overrideHonorLabels` or `ignoreNamespaceSelectors` merely to protect tenant monitors without checking the trusted exporters: those global overrides can break the platform's cross-namespace scrapes and workload labels. Apply the tenant restrictions through admission and permit reviewed exceptions only for trusted objects.
-
-### Node-exporter and other platform exporters
-
-Run node-exporter as a platform-owned DaemonSet. Its monitor should assign `node` from Kubernetes discovery and remove the exporter's own Pod metadata from **target labels**:
-
-```yaml
-apiVersion: monitoring.coreos.com/v1
-kind: PodMonitor
-metadata:
-  name: node-exporter
-  namespace: monitoring
-spec:
-  namespaceSelector:
-    matchNames:
-      - kube-system
-  attachMetadata:
-    node: true
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: node-exporter
-  podMetricsEndpoints:
-    - port: web
-      relabelings:
-        - sourceLabels: [__meta_kubernetes_pod_node_name]
-          targetLabel: node
-        - action: labeldrop
-          regex: namespace|pod|container
-```
-
-The matching enforcement exception above is necessary: otherwise the operator would add `namespace="monitoring"` to these samples after relabeling. Apply the same resource semantics to DRM and other node-wide exporters. Do not remove namespace labels from their workload-specific metrics.
-
-For kube-state-metrics and kubelet/cAdvisor, remove conflicting exporter/target `namespace`, `pod` and `container` labels before scraping while retaining the labels carried by each workload metric. A blanket metric `labeldrop` would erase the workload boundary. If a trusted monitor needs `honorLabels: true`, that is a reviewed exception; tenant monitors must not choose it. The desired result is `namespace="shop"` on a Pod metric even when the exporter lives in `kube-system`, and no namespace on a node metric from that same exporter.
-
-Review platform recording rules too. `sum by (namespace) (...)` preserves a tenant boundary; a precomputed `sum(...)` without it creates a shared cluster result. Preserve the source job or assign a documented platform recording-rule job when the result is intended for Anafarg. Authorization cannot reconstruct tenant ownership after a recording rule has discarded it.
-
-### Admission, monitor selection and tenant authority
-
-Kubernetes RBAC controls who can create a monitor; it does not constrain fields inside that monitor. For any tenant-authored objects selected by the shared Prometheus, enforce these invariants on create and update, with a bound, denying admission policy:
-
-- Tenant `ServiceMonitor`/`PodMonitor` objects discover only their own namespace. Apply equivalent restrictions to ingress-based Probes and control static Probe targets and address rewriting separately.
-- Tenant monitors cannot enable `honorLabels`, select a different `scrapeClass`, assign Probe `jobName`, or create free-form `ScrapeConfig` objects.
-- Reserve `job`, `namespace`, `cluster`, `region` and the scrape class's trust markers. Reject direct and dynamic writes, `labelmap`, and `labeldrop`/`labelkeep` rules that could remove the protected job label. Validate both target and metric relabelings, Probe static labels and rule output labels.
-- Tenant monitors cannot read Prometheus-container credential files through `bearerTokenFile` or TLS file paths. Any permitted credentials must come from explicitly authorized Secret references.
-- Tenant-authored rules need additional controls: checking `rules[].labels` alone does not prevent an expression from synthesizing or replacing labels. Keep unreviewed tenant rules out of the shared Prometheus; use a constrained, reviewed rule-authoring path if they are needed.
-
-Select monitor and rule namespaces explicitly. Namespace labels controlling shared-Prometheus selection must be administrator-managed. Do not allow tenant access to the Prometheus resource, its generated configuration Secrets, additional scrape configuration or trusted monitoring namespaces.
-
-Namespace enforcement does not prove that the scraped data belongs to that namespace: a Probe or redirected scrape can fetch another system and stamp the author's namespace onto the result. Restrict scrape destinations and credential use along with network reach. Fully untrusted sandbox namespaces should not contribute their own monitors or rules to a platform Prometheus with cluster-wide discovery and network access. The `../kube` configuration excludes namespaces labelled `codemowers.io/sandbox`; namespace-scoped Anafarg kinds and tenant-run Prometheus integration remain planned.
-
-The reference implementation is [the Prometheus template](../kube/monitoring/templates/prometheus.yaml), [node-exporter monitor](../kube/monitoring/templates/node-exporter.yaml), and [monitor-namespace-integrity policy and binding](../kube/kube-system-bootstrap/templates/admission-policies/observability/monitor-namespace-integrity-validation.yaml). It uses one `trustedMonitorNamespaces` list for the three trust decisions. The current policy checks reserved field writes, but does **not** yet reject every job-removing `labeldrop`/`labelkeep` configuration or inspect rule expressions. The invariants above describe the intended configuration; the reference policy is not a complete isolation boundary for hostile monitor authors.
-
-### Viewer RBAC, sharing and query access
-
-Use `AUTH_MODE=rbac` and configure username/group claims and prefixes to match kube-apiserver. A verified login alone must not grant namespace data. The shipped viewer role grants access to administrator-installed dashboards/charts; ordinary namespace RoleBindings determine where each person may `list pods`. Anafarg's ServiceAccount can query Prometheus and submit SubjectAccessReviews, but those privileges never stand in for the caller's permissions.
-
-For a viewer allowed in `shop`, each private-chart selector includes the exact job and `namespace=~"|shop"`: `shop` plus deliberately shared series with no namespace. Every selector in joins and derived expressions is checked before querying; authorization also runs before cache hits. A cluster-wide `list pods` grant removes namespace filtering. Dashboard variables only narrow this scope. Monitor `get` is an additional gate for Explore, not a prerequisite for viewing an administrator-published dashboard.
-
-Namespace-bounded dashboard links are stricter: they exclude the empty namespace alternative, and charts whose families lack the namespace label are Forbidden and are not queried. A namespace administrator's `DashboardLink` cannot publish node-wide charts. A `ClusterDashboardLink` with `scope: {all: true}` deliberately publishes the dashboard's unfiltered data. Review publication independently of login and read roles; see [sharing](docs/sharing.md).
-
-Keep the raw Prometheus API private to trusted backends and administrators, with NetworkPolicies admitting Anafarg and the required scraper traffic. OIDC in front of Prometheus authenticates a user but does not apply Anafarg's namespace scope. An ordinary viewer with direct, unfiltered Prometheus access can bypass that scope. The [Prometheus security model](https://prometheus.io/docs/operating/security/) treats HTTP query access as access to the stored time series. Likewise, restrict unfiltered federation/Thanos endpoints and Kubernetes proxy/exec/port-forward privileges that would provide equivalent access.
-
-Before treating an installation as RBAC-aligned, check stored series and actual authorization behavior:
-
-1. Node metrics have the expected `node` and job, with no exporter-Pod namespace. Workload metrics from trusted exporters retain their real namespace.
-2. A tenant target attempting to emit `namespace="another-team"` is ingested under its own namespace. Attempts to bypass job identity, scrape class or destination restrictions are rejected.
-3. A user with `list pods` only in `shop` sees `shop` workload metrics and shared node metrics, but no other namespace's samples or label values. Use the exact OIDC username/groups when checking SubjectAccessReviews or `kubectl auth can-i --as=...`.
-4. A namespace-scoped link shows only that namespace and does not query node-only families. A viewer cannot widen either scope through URL variables, splitting, aggregation or joins.
-5. Missing enforcement is visible in Anafarg's catalog warning; it must be resolved for a tenant-authored shared-scrape setup. Discovery that cannot read namespace enforcement fails closed for scoped queries. A normal `rbac` deployment must have Kubernetes access; `oidc`, `anonymous` and local `-no-kube` demos do not provide per-namespace viewer isolation.
 
 ## Runtime configuration
 
 | Setting | Purpose |
 | --- | --- |
 | `AUTH_MODE` / `-auth-mode` | `rbac` (default), `oidc` (any login reads everything) or `anonymous` |
-| `OIDC_IDP_URI`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_CLIENT_URI`, `OIDC_AVAILABLE_SCOPES` | Passmower client; the callback is `OIDC_CLIENT_URI/auth/callback` unless `OIDC_REDIRECT_URI` is set |
+| `OIDC_ISSUER_URL` / `OIDC_IDP_URI`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_CLIENT_URI`, `OIDC_AVAILABLE_SCOPES` | OIDC provider and client; `OIDC_IDP_URI` takes precedence when both issuer settings are set. The callback is `OIDC_CLIENT_URI/auth/callback` unless `OIDC_REDIRECT_URI` is set |
 | `ANAFARG_AUDIENCE`, `ALLOWED_CLIENT_IDS` | Bearer tokens from embedders: required audience (default: the app URL), accepted clients |
-| `ALLOWED_ORIGINS` | Origins allowed to call the API from browsers (Driftmower UI) |
-| `KUBERNETES_USERNAME_CLAIM`, `_USERNAME_PREFIX`, `_GROUPS_CLAIM`, `_GROUPS_PREFIX` | Must match kube-apiserver's OIDC flags; defaults as in Driftmower (`sub`, `<issuer>#`, `groups`, none) |
+| `ALLOWED_ORIGINS` | Origins allowed to call the API from browser embedders |
+| `KUBERNETES_USERNAME_CLAIM`, `_USERNAME_PREFIX`, `_GROUPS_CLAIM`, `_GROUPS_PREFIX` | Must match kube-apiserver's OIDC flags; defaults: `sub`, `<issuer>#` (empty for the `email` claim), `groups`, no group prefix |
 | `SESSION_KEY` | Optional session key material; otherwise derived from the client secret |
 | `DEFAULT_PROMETHEUS` | Prometheus for resources without `prometheusRef` (default `monitoring/prometheus`) |
 | `PROMETHEUS_URLS` | `namespace/name=url` overrides, comma-separated |
@@ -323,26 +209,13 @@ Before treating an installation as RBAC-aligned, check stored series and actual 
 | `LISTEN`, `DISPLAY_LISTEN`, `DISPLAY_TLS_MODE`, `DISPLAY_TLS_CERT`, `DISPLAY_TLS_KEY` | Listeners |
 | `MAX_SERIES`, `MAX_POINTS`, `MAX_RANGE` (default `90d`), `TIMEZONE` | Query limits and rendering timezone |
 
-## Spike
-
-```sh
-uv venv .venv
-uv pip install --python .venv/bin/python --require-hashes -r spike/requirements.lock
-.venv/bin/python -m unittest discover -s spike -p 'test_*.py'
-python3 spike/server.py --auth-mode anonymous --prometheus http://127.0.0.1:19090
-```
-
-See [spike/README.md](spike/README.md) for discovery heuristics and metadata-join experiments.
-
 The optional `PROMETHEUS_EXTERNAL_URL` environment variable (or
 `-prometheus-external-url`) sets the browser-facing URL of the default
-Prometheus, such as `https://prometheus.example.org`, configured in the
-installation values. It enables source and generated-query links in
+Prometheus. It enables source and generated-query links in
 the explorer; query transport still comes from `prometheusRef`. Links open in
 a new tab. Unset it to omit them.
 
-Anafarg follows Driftmower’s typography and component styling while keeping its
-navbar at the top. Inter 4.1 is shared by the interface, SVG charts and pure-Go
+Inter 4.1 is shared by the interface, SVG charts and pure-Go
 raster output; code uses JetBrains Mono 2.304. Fonts are self-hosted, bundled
 under `internal/typeface`, and ship with their SIL Open Font Licenses. There
 are no runtime font/CDN dependencies or frontend build step.
@@ -351,42 +224,21 @@ YAML resources and configuration use two-space block style. Run `make fmt-yaml` 
 
 The chart resources under `chart/files/` are authoritative. Schema changes are breaking: update Git manifests to the current schema and redeploy; Anafarg does not migrate old charts. Series use `role` for usage/cache/request/limit/capacity and read/write/receive/transmit semantics. `make generate-schema` updates the structural CRDs and browser capability metadata from Go types; `make lint-schema` checks them.
 
+## Empty charts
 
-## Historical data for idle charts
+An empty chart stays expanded and shows **No samples for this window**. When a
+bounded lookup finds an earlier result, the same box shows **Last sample:**
+with its timestamp and time ago. The chart keeps the selected time window and
+does not render older samples. Zero values count as data.
 
-Charts can opt into a bounded historical fallback:
+This is automatic and needs no chart-spec setting. The lookup covers the 24h
+before the selected end time, capped by the installation's maximum range. It
+uses a sparse wide query and refines around the newest result found. Brief
+activity between sparse query steps may be missed; an unsuccessful lookup says
+only that no earlier samples were found within that bound.
 
-```yaml
-spec:
-  noData:
-    fallback: latest
-    maxLookback: 7d
-```
-
-`maxLookback` defaults to 24h and accepts 1m through 30d (hours and whole days
-are supported); the installation's maximum range is an additional ceiling.
-Without this policy, existing empty-panel behavior remains unchanged. The four
-llama worker efficiency/latency charts enable a seven-day lookup, so an idle
-worker job does not make the whole llama dashboard unavailable.
-
-An empty opted-in chart shows **No data in the selected range and filters**.
-Anafarg searches for the latest finite result of the actual chart queries,
-including rates and histogram quantiles, and reruns the chart over a window of
-the same duration ending there. The chart has a visible **Historical** banner
-and actual data timestamp. Other dashboard panels and the dashboard's selected
-time range do not move. Zero values are valid data and do not trigger fallback.
-
-Every probe keeps the exact job, chart matches, selected variables and namespace
-access scope. Selected labels are never dropped merely because old series lack
-them. Missing current catalog families are discovered only for the declared,
-scoped sources within the lookback. Probes use standard PromQL subqueries and
-range functions; no experimental Prometheus functions are needed.
-
-Lookup starts with recent windows, expands backward within the configured bound,
-then refines the latest occupied window. It has a 20-second evaluation deadline,
-at most 16 chart queries and normal engine series/sample limits; final timestamp
-refinement additionally allows at most 50,000 returned samples. Source discovery
-and query results are cached with their scoped selectors. Offset/@ selectors
-and all-jobs (`job: '*'`) sources are not supported for this opt-in policy.
-Query failures, partial-result warnings and permission failures remain errors;
-they are never interpreted as empty data or filled with old values.
+The lookup preserves the exact jobs, chart filters, selected variables and
+namespace permissions. It examines finite chart-query results, including rates
+and histogram quantiles, rather than raw scrapes. Errors, permission failures
+and partial responses stay visible as problems and never become absence claims.
+All-jobs charts show the empty-window message without an earlier-sample lookup.

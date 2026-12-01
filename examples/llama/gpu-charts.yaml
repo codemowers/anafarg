@@ -1,0 +1,76 @@
+# ---------- GPU (drm-exporter) ----------
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: gpu-memory
+spec:
+  title: GPU memory
+  description: GPU memory in use against the pool size, per node and pool. Integrated GPUs report shared system memory (smem).
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: sum
+    by:
+      - node
+      - pool
+  colorBy:
+    - node
+  series:
+    - job: drm-exporter
+      name: drm_memory_used_bytes
+      role: usage
+    - job: drm-exporter
+      name: drm_memory_total_bytes
+      role: capacity
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: gpu-utilization
+spec:
+  title: GPU engine utilisation
+  description: Busy fraction of each GPU engine (gpu compute/graphics, vcn video).
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: drm-exporter
+    name: drm_engine_utilization_ratio
+  unit: ratio
+  min: 0
+  max: 1
+  aggregate:
+    op: max
+    by:
+      - node
+      - engine
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: gpu-frequency
+spec:
+  title: GPU clock
+  description: Actual clock frequency per domain against its maximum.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: hertz
+  aggregate:
+    op: max
+    by:
+      - node
+      - domain
+  series:
+    - job: drm-exporter
+      name: drm_frequency_hertz
+      match:
+        kind: actual
+      role: usage
+    - job: drm-exporter
+      name: drm_frequency_hertz
+      match:
+        kind: max
+      role: capacity

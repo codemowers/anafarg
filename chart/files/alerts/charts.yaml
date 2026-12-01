@@ -13,7 +13,6 @@ spec:
     name: ALERTS
   match:
     severity: critical
-  minWidth: 480
   details:
     splitBy:
       - alertname
@@ -44,7 +43,6 @@ spec:
     name: ALERTS_FOR_STATE
   match:
     severity: critical
-  minWidth: 480
   details:
     splitBy:
       - alertname
@@ -70,7 +68,6 @@ spec:
     name: ALERTS
   match:
     severity: warning
-  minWidth: 480
   details:
     splitBy:
       - alertname
@@ -101,7 +98,6 @@ spec:
     name: ALERTS_FOR_STATE
   match:
     severity: warning
-  minWidth: 480
   details:
     splitBy:
       - alertname
@@ -130,7 +126,6 @@ spec:
       notIn:
         - critical
         - warning
-  minWidth: 480
   details:
     splitBy:
       - alertname
@@ -164,7 +159,6 @@ spec:
       notIn:
         - critical
         - warning
-  minWidth: 480
   details:
     splitBy:
       - alertname

@@ -254,23 +254,6 @@ spec:
                   type: object
                 min:
                   type: number
-                minWidth:
-                  maximum: 3840
-                  minimum: 1
-                  type: integer
-                noData:
-                  properties:
-                    fallback:
-                      enum:
-                        - latest
-                      type: string
-                    maxLookback:
-                      description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                      maxLength: 32
-                      type: string
-                  required:
-                    - fallback
-                  type: object
                 prometheusRef:
                   properties:
                     name:
@@ -584,8 +567,6 @@ spec:
                                 type: string
                               limit:
                                 type: integer
-                              minWidth:
-                                type: integer
                               types:
                                 items:
                                   type: string
@@ -810,21 +791,6 @@ spec:
                                 type: object
                               min:
                                 type: number
-                              minWidth:
-                                type: integer
-                              noData:
-                                properties:
-                                  fallback:
-                                    enum:
-                                      - latest
-                                    type: string
-                                  maxLookback:
-                                    description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                    maxLength: 32
-                                    type: string
-                                required:
-                                  - fallback
-                                type: object
                               prometheusRef:
                                 properties:
                                   name:
@@ -1102,8 +1068,6 @@ spec:
                                           type: string
                                         limit:
                                           type: integer
-                                        minWidth:
-                                          type: integer
                                         types:
                                           items:
                                             type: string
@@ -1328,21 +1292,6 @@ spec:
                                           type: object
                                         min:
                                           type: number
-                                        minWidth:
-                                          type: integer
-                                        noData:
-                                          properties:
-                                            fallback:
-                                              enum:
-                                                - latest
-                                              type: string
-                                            maxLookback:
-                                              description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                              maxLength: 32
-                                              type: string
-                                          required:
-                                            - fallback
-                                          type: object
                                         prometheusRef:
                                           properties:
                                             name:
@@ -1620,8 +1569,6 @@ spec:
                                                     type: string
                                                   limit:
                                                     type: integer
-                                                  minWidth:
-                                                    type: integer
                                                   types:
                                                     items:
                                                       type: string
@@ -1846,21 +1793,6 @@ spec:
                                                     type: object
                                                   min:
                                                     type: number
-                                                  minWidth:
-                                                    type: integer
-                                                  noData:
-                                                    properties:
-                                                      fallback:
-                                                        enum:
-                                                          - latest
-                                                        type: string
-                                                      maxLookback:
-                                                        description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                        maxLength: 32
-                                                        type: string
-                                                    required:
-                                                      - fallback
-                                                    type: object
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -2138,8 +2070,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -2364,21 +2294,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -2656,8 +2571,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -2882,21 +2795,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -3206,8 +3104,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -3432,21 +3328,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -3764,8 +3645,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -3990,21 +3869,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -4282,8 +4146,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -4508,21 +4370,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -4832,8 +4679,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -5058,21 +4903,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -5398,8 +5228,6 @@ spec:
                                                     type: string
                                                   limit:
                                                     type: integer
-                                                  minWidth:
-                                                    type: integer
                                                   types:
                                                     items:
                                                       type: string
@@ -5624,21 +5452,6 @@ spec:
                                                     type: object
                                                   min:
                                                     type: number
-                                                  minWidth:
-                                                    type: integer
-                                                  noData:
-                                                    properties:
-                                                      fallback:
-                                                        enum:
-                                                          - latest
-                                                        type: string
-                                                      maxLookback:
-                                                        description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                        maxLength: 32
-                                                        type: string
-                                                    required:
-                                                      - fallback
-                                                    type: object
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -5916,8 +5729,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -6142,21 +5953,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -6434,8 +6230,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -6660,21 +6454,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -6984,8 +6763,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -7210,21 +6987,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -7542,8 +7304,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -7768,21 +7528,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -8060,8 +7805,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -8286,21 +8029,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -8610,8 +8338,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -8836,21 +8562,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -9184,8 +8895,6 @@ spec:
                                           type: string
                                         limit:
                                           type: integer
-                                        minWidth:
-                                          type: integer
                                         types:
                                           items:
                                             type: string
@@ -9410,21 +9119,6 @@ spec:
                                           type: object
                                         min:
                                           type: number
-                                        minWidth:
-                                          type: integer
-                                        noData:
-                                          properties:
-                                            fallback:
-                                              enum:
-                                                - latest
-                                              type: string
-                                            maxLookback:
-                                              description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                              maxLength: 32
-                                              type: string
-                                          required:
-                                            - fallback
-                                          type: object
                                         prometheusRef:
                                           properties:
                                             name:
@@ -9702,8 +9396,6 @@ spec:
                                                     type: string
                                                   limit:
                                                     type: integer
-                                                  minWidth:
-                                                    type: integer
                                                   types:
                                                     items:
                                                       type: string
@@ -9928,21 +9620,6 @@ spec:
                                                     type: object
                                                   min:
                                                     type: number
-                                                  minWidth:
-                                                    type: integer
-                                                  noData:
-                                                    properties:
-                                                      fallback:
-                                                        enum:
-                                                          - latest
-                                                        type: string
-                                                      maxLookback:
-                                                        description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                        maxLength: 32
-                                                        type: string
-                                                    required:
-                                                      - fallback
-                                                    type: object
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -10220,8 +9897,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -10446,21 +10121,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -10738,8 +10398,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -10964,21 +10622,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -11288,8 +10931,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -11514,21 +11155,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -11846,8 +11472,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -12072,21 +11696,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -12364,8 +11973,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -12590,21 +12197,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -12914,8 +12506,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -13140,21 +12730,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -13480,8 +13055,6 @@ spec:
                                                     type: string
                                                   limit:
                                                     type: integer
-                                                  minWidth:
-                                                    type: integer
                                                   types:
                                                     items:
                                                       type: string
@@ -13706,21 +13279,6 @@ spec:
                                                     type: object
                                                   min:
                                                     type: number
-                                                  minWidth:
-                                                    type: integer
-                                                  noData:
-                                                    properties:
-                                                      fallback:
-                                                        enum:
-                                                          - latest
-                                                        type: string
-                                                      maxLookback:
-                                                        description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                        maxLength: 32
-                                                        type: string
-                                                    required:
-                                                      - fallback
-                                                    type: object
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -13998,8 +13556,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -14224,21 +13780,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -14516,8 +14057,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -14742,21 +14281,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -15066,8 +14590,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -15292,21 +14814,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -15624,8 +15131,6 @@ spec:
                                                               type: string
                                                             limit:
                                                               type: integer
-                                                            minWidth:
-                                                              type: integer
                                                             types:
                                                               items:
                                                                 type: string
@@ -15850,21 +15355,6 @@ spec:
                                                               type: object
                                                             min:
                                                               type: number
-                                                            minWidth:
-                                                              type: integer
-                                                            noData:
-                                                              properties:
-                                                                fallback:
-                                                                  enum:
-                                                                    - latest
-                                                                  type: string
-                                                                maxLookback:
-                                                                  description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                  maxLength: 32
-                                                                  type: string
-                                                              required:
-                                                                - fallback
-                                                              type: object
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -16145,8 +15635,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -16371,21 +15859,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -16695,8 +16168,6 @@ spec:
                                                                         type: string
                                                                       limit:
                                                                         type: integer
-                                                                      minWidth:
-                                                                        type: integer
                                                                       types:
                                                                         items:
                                                                           type: string
@@ -16931,21 +16402,6 @@ spec:
                                                                         type: object
                                                                       min:
                                                                         type: number
-                                                                      minWidth:
-                                                                        type: integer
-                                                                      noData:
-                                                                        properties:
-                                                                          fallback:
-                                                                            enum:
-                                                                              - latest
-                                                                            type: string
-                                                                          maxLookback:
-                                                                            description: Maximum historical search; default 24h, between 1m and 30d, capped by installation MaxRange.
-                                                                            maxLength: 32
-                                                                            type: string
-                                                                        required:
-                                                                          - fallback
-                                                                        type: object
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:

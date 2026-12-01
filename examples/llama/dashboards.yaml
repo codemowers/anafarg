@@ -8,7 +8,7 @@ metadata:
   name: llama
 spec:
   title: llama
-  description: GPU and model load, token throughput, request output/input distributions and latency by context range, and llama Pod memory.
+  description: GPU and model load, token throughput, model slots, and llama Pod memory.
   prometheusRef:
     namespace: monitoring
     name: prometheus
@@ -36,17 +36,6 @@ spec:
           children:
             - chartRef: llama-prompt-speed
             - chartRef: llama-generation-speed
-      - heading: Request efficiency and context
-      - row:
-          children:
-            - chartRef: agent-output-input-distribution
-              height: 360
-            - chartRef: agent-request-duration-distribution
-              height: 360
-      - row:
-          children:
-            - chartRef: agent-output-input-by-context
-            - chartRef: agent-latency-by-context
       - chartRef: llama-output-input-ratio
       - heading: Model slots
       - row:

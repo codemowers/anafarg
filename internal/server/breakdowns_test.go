@@ -1,0 +1,123 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/codemowers/anafarg/internal/api/v1alpha1"
+	"github.com/codemowers/anafarg/internal/catalog"
+	"github.com/codemowers/anafarg/internal/compile"
+	"github.com/codemowers/anafarg/internal/panel"
+)
+
+func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
+	for _, histogram := range []bool{false, true} {
+		name := "container_cpu_usage_seconds_total"
+		typ := "counter"
+		inventory := name
+		if histogram {
+			name = "request_duration_seconds"
+			typ = "histogram"
+			inventory = name + "_bucket"
+		}
+		t.Run(typ, func(t *testing.T) {
+			s, _ := newTestServer(t)
+			now := time.Now().Truncate(time.Minute)
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_ = r.ParseForm()
+				q := r.Form.Get("query")
+				reply := func(data any) { _ = json.NewEncoder(w).Encode(map[string]any{"status": "success", "data": data}) }
+				switch r.URL.Path {
+				case "/api/v1/status/config":
+					reply(map[string]string{"yaml": "global: {}"})
+				case "/api/v1/targets":
+					reply(map[string]any{"activeTargets": []any{map[string]any{"labels": map[string]string{"job": "kubelet"}, "scrapePool": "serviceMonitor/monitoring/kubelet/0"}}})
+				case "/api/v1/metadata":
+					reply(map[string]any{name: []any{map[string]string{"type": typ}}})
+				case "/api/v1/labels":
+					reply([]string{"__name__", "job", "namespace", "pod", "container", "le"})
+				case "/api/v1/query":
+					if strings.Contains(q, "count_over_time") {
+						if !strings.Contains(q, `job="kubelet"`) || !strings.Contains(q, `namespace="team-a"`) || !strings.Contains(q, `container!=""`) {
+							t.Error("source labels lost scope", q)
+						}
+						reply(map[string]any{"resultType": "vector", "result": []any{
+							map[string]any{"metric": map[string]string{"namespace": "team-a", "pod": "a", "container": "app"}, "value": []any{now.Unix(), "1"}},
+							map[string]any{"metric": map[string]string{"namespace": "team-a", "pod": "b", "container": "app"}, "value": []any{now.Unix(), "1"}},
+						}})
+					} else {
+						reply(map[string]any{"resultType": "vector", "result": []any{map[string]any{"metric": map[string]string{"job": "kubelet", "__name__": inventory}, "value": []any{now.Unix(), "1"}}}})
+					}
+				case "/api/v1/query_range":
+					if !strings.Contains(q, `job="kubelet"`) || !strings.Contains(q, `namespace="team-a"`) || !strings.Contains(q, `container!=""`) {
+						t.Error("breakdown lost selector constraints", q)
+					}
+					row := func(labels map[string]string, value string) any {
+						return map[string]any{"metric": labels, "values": [][]any{{now.Add(-time.Minute).Unix(), value}, {now.Unix(), value}}}
+					}
+					var rows []any
+					switch {
+					case strings.HasPrefix(q, "group by ("):
+						rows = []any{row(map[string]string{"namespace": "team-a", "pod": "a", "container": "app"}, "1"), row(map[string]string{"namespace": "team-a", "pod": "b", "container": "app"}, "1")}
+					case histogram:
+						value, twice := "1", "2"
+						if strings.Contains(q, `pod="b"`) {
+							value, twice = "2", "4"
+						}
+						rows = []any{row(map[string]string{"le": "0.1"}, value), row(map[string]string{"le": "+Inf"}, twice)}
+					case strings.Contains(q, "sum by (pod)"):
+						rows = []any{row(map[string]string{"pod": "a"}, "1"), row(map[string]string{"pod": "b"}, "2")}
+					default:
+						rows = []any{row(map[string]string{}, "3")}
+					}
+					reply(map[string]any{"resultType": "matrix", "result": rows})
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer backend.Close()
+			s.Registry = &catalog.Registry{Resolver: catalog.StaticResolver{s.DefaultPrometheus.String(): backend.URL}, Timeout: time.Second}
+			empty := ""
+			spec := &v1alpha1.ChartSpec{Title: "Test", Metric: &v1alpha1.FamilyRef{Job: "kubelet", Name: name}, Aggregate: &v1alpha1.Aggregate{Op: "sum"}, Match: map[string]v1alpha1.Matcher{"container": {Ne: &empty}}}
+			p := evalParams{Now: now, Range: time.Hour, Width: 800, Vars: map[string][]string{"namespace": {"team-a"}}}
+			viewer := Viewer{Scope: compile.Scope{All: true}}
+			fr := s.EvalChart(context.Background(), viewer, "test", spec, *s.DefaultPrometheus, panel.Style{}, p)
+			if fr.Error != nil {
+				t.Fatal(fr.Error)
+			}
+			request := httptest.NewRequest(http.MethodGet, "/?split=pod", nil)
+			result := s.chartDetailResult(request, viewer, spec, *s.DefaultPrometheus, panel.Style{}, p, fr, 800, 300, "test")
+			if result.Details == nil || len(result.Details.Groups) != 2 {
+				t.Fatalf("missing source split: %+v", result)
+			}
+			for i, group := range result.Details.Groups {
+				if group.Frame == nil || group.Frame.Error != nil || !strings.HasPrefix(group.Title, "pod=") {
+					t.Fatalf("invalid child frame: %+v", group)
+				}
+				if histogram && (group.Frame.Heatmap == nil || group.Frame.Heatmap.Rates[0][0] != float64(i+1)) {
+					t.Fatalf("histograms pooled before splitting: %+v", group.Frame)
+				}
+			}
+			if !histogram {
+				request = httptest.NewRequest(http.MethodGet, "/?split=none&stack-by=pod", nil)
+				result = s.chartDetailResult(request, viewer, spec, *s.DefaultPrometheus, panel.Style{}, p, fr, 800, 300, "test")
+				if result.Frame.Error != nil || !result.Frame.Stack || len(result.Frame.Lines) != 2 || result.Details.StackBy != "pod" {
+					t.Fatalf("stacking failed: %+v", result)
+				}
+				if len(spec.Aggregate.By) != 0 || spec.Stack {
+					t.Fatal("detail selection mutated installed spec")
+				}
+				request = httptest.NewRequest(http.MethodGet, "/?split=none&stack-by=job", nil)
+				result = s.chartDetailResult(request, viewer, spec, *s.DefaultPrometheus, panel.Style{}, p, fr, 800, 300, "test")
+				if result.Frame.Error == nil {
+					t.Fatal("reserved stack label accepted")
+				}
+			}
+		})
+	}
+}

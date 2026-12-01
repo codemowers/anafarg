@@ -5,7 +5,7 @@ import { seriesRoles } from "./chart-schema.js";
 // SVG (the same renderer produces PNG, MJPEG and framebuffer output); this
 // file adds layout, refresh, controls and hover on top.
 
-// ---------- formatting (mirrors internal/units, ported from the spike) ----------
+// ---------- formatting (mirrors internal/units) ----------
 
 function number(n) {
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: 3, useGrouping: false }).format(n);
@@ -833,9 +833,8 @@ export class DashboardView {
       for (const child of flatten(it.row.children)) {
         if (child.stack) {
           const group = el("section", { class: "anafarg-stack" });
-          const min = minimumWidth(child.stack, m.defaults.minWidth);
           const weight = child.weight || 1;
-          Object.assign(group.style, { flex: `${weight} ${weight} 0px`, minWidth: `min(${min}px, 100%)` });
+          Object.assign(group.style, { flex: `${weight} ${weight} 0px`, minWidth: `min(${m.defaults.minWidthEm}em, 100%)` });
           for (const item of child.stack) group.append(this.item({ ...item, weight: (item.weight || 1) * (it.weight || 1) }, m));
           row.append(group);
         } else row.append(this.leaf(child, m, true, it.weight || 1));
@@ -864,9 +863,8 @@ export class DashboardView {
     view.setMarkers(this.markers);
     view.root.dataset.panel = it.id;
     view.baseHeight = height;
-    const min = inRow ? (it.minWidth || m.defaults.minWidth) : 0;
     const weight = inRow ? (it.weight || 1) : 1;
-    Object.assign(view.root.style, inRow ? { flex: `${weight} ${weight} 0px`, minWidth: `min(${min}px, 100%)` } : { flex: "1 1 100%" });
+    Object.assign(view.root.style, inRow ? { flex: `${weight} ${weight} 0px`, minWidth: `min(${m.defaults.minWidthEm}em, 100%)` } : { flex: "1 1 100%" });
     this.panels.set(it.id, { view, loaded: false });
     return view.root;
   }
@@ -963,10 +961,6 @@ function flatten(children) {
   const out = [];
   for (const c of children) if (c.row) out.push(...flatten(c.row.children)); else if (c.id || c.stack) out.push(c);
   return out;
-}
-
-function minimumWidth(stack, fallback) {
-  return Math.max(fallback, ...stack.map((it) => it.stack ? minimumWidth(it.stack, fallback) : it.row ? minimumWidth(it.row.children, fallback) : it.minWidth || fallback));
 }
 
 export function parseDuration(s) {

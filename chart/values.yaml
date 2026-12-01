@@ -5,12 +5,15 @@ imagePullSecrets: []
 replicaCount: 1
 nodeSelector: {}
 tolerations: []
-podSecurityContext: {}
-securityContext: {}
-resources: {}
+resources:
+  requests:
+    cpu: 50m
+    memory: 96Mi
+  limits:
+    memory: 512Mi
 # Optional PROMETHEUS_EXTERNAL_URL enables links to the default Prometheus UI.
 env: {}
-# Environment variable -> existing Secret key reference, as in ../tyt.
+# Environment variable -> existing Secret key reference.
 secretEnv: {}
 prometheus:
   # Prometheus resource used when a chart or dashboard sets no prometheusRef.
@@ -56,6 +59,19 @@ ingress:
   tls: []
 oidc:
   enabled: true
+  # Provision a Passmower OIDCClient and use its generated credentials.
+  passmower:
+    enabled: true
+  # Used when passmower.enabled is false. Register a confidential web client
+  # with Authorization Code + PKCE and the callback <uri>/auth/callback.
+  issuerURL: ""
+  clientID: ""
+  existingSecret: ""
+  clientSecretKey: client-secret
+  scopes:
+    - openid
+    - profile
+    - email
   displayName: Anafarg
   # An explicit application URL can be used when ingress is managed separately.
   uri: ""

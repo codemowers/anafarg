@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -21,8 +20,8 @@ import (
 	"github.com/prometheus/prometheus/promql/parser"
 )
 
-func TestHistoricalFallbackForVanishedWorker(t *testing.T) {
-	for _, scenario := range []string{"historical", "zero-current", "no-history", "query-error", "probe-warning", "wrong-model"} {
+func TestLastSampleForEmptyChart(t *testing.T) {
+	for _, scenario := range []string{"historical", "zero-current", "no-history", "query-error", "probe-warning", "wrong-model", "sparse-miss", "nonfinite"} {
 		t.Run(scenario, func(t *testing.T) {
 			now := time.Unix(1795700000, 0).Truncate(time.Minute)
 			last := now.Add(-3 * time.Hour).Add(-7 * time.Second)
@@ -66,11 +65,11 @@ func TestHistoricalFallbackForVanishedWorker(t *testing.T) {
 						return
 					}
 					rows := []any{}
-					if scenario == "zero-current" || number("end").Before(now.Add(-time.Hour)) {
-						value := "2"
-						if scenario == "zero-current" {
-							value = "0"
-						}
+					if number("end").Before(now.Add(-time.Hour)) {
+						t.Error("queried an older chart window")
+					}
+					if scenario == "zero-current" {
+						value := "0"
 						rows = append(rows, map[string]any{"metric": map[string]string{"model": "wanted"}, "values": [][]any{{float64(number("end").Add(-time.Minute).Unix()), value}, {float64(number("end").Unix()), value}}})
 					}
 					reply(map[string]any{"resultType": "matrix", "result": rows})
@@ -93,25 +92,30 @@ func TestHistoricalFallbackForVanishedWorker(t *testing.T) {
 						http.Error(w, err.Error(), 400)
 						return
 					}
-					var span time.Duration
+					var span, resolution time.Duration
 					parser.Inspect(ast, func(n parser.Node, _ []parser.Node) error {
 						if m, ok := n.(*parser.SubqueryExpr); ok {
-							span = m.Range
+							span, resolution = m.Range, m.Step
 						}
 						return nil
 					})
 					end := number("time")
 					present := last.After(end.Add(-span)) && !last.After(end)
 					rows := []any{}
-					if strings.Contains(q, "present_over_time") {
-						if present {
-							rows = append(rows, map[string]any{"metric": map[string]string{}, "value": []any{float64(end.UnixMilli()) / 1000, "1"}})
+					if present && scenario != "sparse-miss" {
+						at, value := last, "9"
+						if resolution > 15*time.Second {
+							if span != 24*time.Hour || resolution != 5*time.Minute {
+								t.Error("wide query must be sparse and bounded", span, resolution)
+							}
+							at = last.Truncate(resolution)
+						} else if span > 10*time.Minute {
+							t.Error("fine query must remain near the last coarse result", span)
 						}
-						vector(rows)
-						return
-					}
-					if present {
-						rows = append(rows, map[string]any{"metric": map[string]string{"job": "workers", "model": "wanted"}, "values": [][]any{{float64(last.UnixMilli()) / 1000, "9"}}})
+						if scenario == "nonfinite" {
+							value = "NaN"
+						}
+						rows = append(rows, map[string]any{"metric": map[string]string{"job": "workers", "model": "wanted"}, "values": [][]any{{float64(at.UnixMilli()) / 1000, value}}})
 					}
 					reply(map[string]any{"resultType": "matrix", "result": rows})
 				default:
@@ -122,27 +126,27 @@ func TestHistoricalFallbackForVanishedWorker(t *testing.T) {
 			defer backend.Close()
 			ref := v1alpha1.ObjectRef{Namespace: "monitoring", Name: "prometheus"}
 			s := &Server{Registry: &catalog.Registry{Resolver: catalog.StaticResolver{ref.String(): backend.URL}}, Engine: engine.New(engine.Limits{MaxSeries: 50, MaxPoints: 2000}), MaxRange: 30 * 24 * time.Hour}
-			spec := &v1alpha1.ChartSpec{Title: "Worker requests", Metric: &v1alpha1.FamilyRef{Job: "workers", Name: "events_total"}, NoData: &v1alpha1.NoDataPolicy{Fallback: "latest", MaxLookback: "7d"}}
+			spec := &v1alpha1.ChartSpec{Title: "Worker requests", Metric: &v1alpha1.FamilyRef{Job: "workers", Name: "events_total"}}
 			p := evalParams{Range: time.Hour, Width: 800, Now: now, Vars: map[string][]string{"model": {"wanted"}}}
 			got := s.EvalChart(context.Background(), Viewer{Scope: compile.Scope{All: true}}, "worker", spec, ref, panel.Style{}, p)
 			switch scenario {
 			case "historical":
-				if got.Error != nil || got.NoData == nil || !got.NoData.Historical || got.NoData.LastAvailable != last.UnixMilli() || got.End >= now.UnixMilli() {
-					t.Fatalf("incorrect historical frame: %+v; error=%+v", got, got.Error)
+				if got.Error != nil || got.NoData == nil || !got.NoMatch || frameHasData(got) || got.NoData.LastAvailable != last.UnixMilli() || got.End != now.UnixMilli() {
+					t.Fatalf("incorrect empty frame: %+v; error=%+v", got, got.Error)
 				}
 				if got.NoData.SelectedEnd != now.UnixMilli() || got.End-got.Start != time.Hour.Milliseconds() {
 					t.Fatal("changed dashboard selection or range", got)
 				}
-				if probes.Load() > 24 {
+				if probes.Load() != 2 {
 					t.Fatal("unbounded history lookup", probes.Load())
 				}
 			case "zero-current":
 				if got.Error != nil || got.NoData != nil || probes.Load() != 0 || !frameHasData(got) {
 					t.Fatalf("zero values triggered fallback: %+v", got)
 				}
-			case "no-history", "wrong-model":
-				if got.Error != nil || !got.NoMatch || got.NoData == nil || got.NoData.Historical {
-					t.Fatalf("fabricated historical data: %+v", got)
+			case "no-history", "wrong-model", "sparse-miss", "nonfinite":
+				if got.Error != nil || !got.NoMatch || got.NoData == nil || got.NoData.LastAvailable != 0 {
+					t.Fatalf("fabricated last sample time: %+v", got)
 				}
 			case "query-error", "probe-warning":
 				if got.Error == nil || got.NoData != nil {
@@ -173,19 +177,5 @@ func TestHistoricalSelectorCannotBroadenScope(t *testing.T) {
 	selected := withSelectedLabels(map[string]bool{"namespace": true}, map[string][]string{"model": {"missing"}})
 	if !selected["model"] {
 		t.Fatal("missing selected model was dropped")
-	}
-}
-
-func TestNoDataPolicyValidation(t *testing.T) {
-	for _, value := range []string{"0s", "31d", "99999999999999999999d", "-1d", "bogus"} {
-		p := &v1alpha1.NoDataPolicy{Fallback: "latest", MaxLookback: value}
-		if _, err := p.Lookback(); err == nil {
-			t.Fatal("accepted", value)
-		}
-	}
-	for _, value := range []string{"", "1m", "7d", "720h"} {
-		if _, err := (&v1alpha1.NoDataPolicy{Fallback: "latest", MaxLookback: value}).Lookback(); err != nil {
-			t.Fatal(fmt.Sprint(value, err))
-		}
 	}
 }

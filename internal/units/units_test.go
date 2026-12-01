@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// Cases ported from spike/test_units.mjs; ui/test_units.mjs checks the
-// browser port against the same table.
+// ui/test_units.mjs checks browser formatting against the same table.
 func TestFormat(t *testing.T) {
 	cases := []struct {
 		v         float64

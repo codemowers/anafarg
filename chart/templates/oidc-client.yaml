@@ -1,4 +1,4 @@
-{{- if .Values.oidc.enabled }}
+{{- if and .Values.oidc.enabled .Values.oidc.passmower.enabled }}
 apiVersion: codemowers.cloud/v1
 kind: OIDCClient
 metadata:

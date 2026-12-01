@@ -119,7 +119,7 @@ Series colors come from a hue wheel in OKLCH, a perceptually uniform space, so e
 
 The rate window is at least four scrape intervals of the job, one step, and one minute. The step is chosen from the visible span and panel width (about one point per two pixels) from a fixed ladder: 15s, 30s, 1m … 1d.
 
-Units describe source values; formatting ports the spike's rules and assertions, shared by `internal/units` and `ui/embed.js` (`ui/test_units.mjs` keeps them identical). Rates append `/s`. Rates of `_seconds_total` counters are utilisation and display as a percentage; other second rates read like `(1m 30s)/s`, and `_count` rates are dimensionless. Unit suffixes are matched after stripping `_total`, `_sum`, `_count` and `_bucket` (bytes, bits, seconds to years, ratio, percent, hertz, celsius, kelvin, volts, amperes, watts, joules, meters, grams). Numbers keep three significant digits and use only k/M/G… prefixes, never a milli prefix that reads like minutes or meters. Bytes use binary prefixes, and byte axes tick at powers of two. Durations use two adjacent units, carrying across boundaries, so 59m 60s is 1h. Ratios display as percentages and epoch timestamps as ages. Exporter scales, such as NVMe data units of 512,000 bytes, apply before display.
+Units describe source values; formatting rules are shared by `internal/units` and `ui/embed.js` (`ui/test_units.mjs` keeps them identical). Rates append `/s`. Rates of `_seconds_total` counters are utilisation and display as a percentage; other second rates read like `(1m 30s)/s`, and `_count` rates are dimensionless. Unit suffixes are matched after stripping `_total`, `_sum`, `_count` and `_bucket` (bytes, bits, seconds to years, ratio, percent, hertz, celsius, kelvin, volts, amperes, watts, joules, meters, grams). Numbers keep three significant digits and use only k/M/G… prefixes, never a milli prefix that reads like minutes or meters. Bytes use binary prefixes, and byte axes tick at powers of two. Durations use two adjacent units, carrying across boundaries, so 59m 60s is 1h. Ratios display as percentages and epoch timestamps as ages. Exporter scales, such as NVMe data units of 512,000 bytes, apply before display.
 
 Missing, non-finite and stale samples are gaps, never zeros.
 
@@ -147,7 +147,7 @@ Numeric states decode through documented tables, for example cAdvisor `container
 
 ### Info enrichment
 
-Enrichment is a backend left join on declared keys. Every series and value is preserved. A key with conflicting payloads is ambiguous and left unenriched, and coverage is reported. Enrichment uses current metadata. The discovery spike's suggestion engine, which ranks candidate info metrics and keys, remains the reference for adding join suggestions to the explorer.
+Enrichment is a backend left join on declared keys. Every series and value is preserved. A key with conflicting payloads is ambiguous and left unenriched, and coverage is reported. Enrichment uses current metadata. Explorer suggestions that rank candidate info metrics and join keys remain planned.
 
 ## Authorization
 
@@ -242,7 +242,7 @@ Numeric states decode through documented tables, for example cAdvisor `container
 
 ### Info enrichment
 
-Enrichment is a backend left join on declared keys. Every series and value is preserved. A key with conflicting payloads is ambiguous and left unenriched, and coverage is reported. Enrichment uses current metadata. The discovery spike's suggestion engine, which ranks candidate info metrics and keys, remains the reference for adding join suggestions to the explorer.
+Enrichment is a backend left join on declared keys. Every series and value is preserved. A key with conflicting payloads is ambiguous and left unenriched, and coverage is reported. Enrichment uses current metadata. Explorer suggestions that rank candidate info metrics and join keys remain planned.
 
 ## Authorization
 
@@ -339,15 +339,13 @@ Design choices for readability:
 
 ### Layout contract
 
-A layout is a tree of `stack`, `row`, `heading` and chart leaves. `ClusterChart.spec.minWidth` declares the chart's preferred minimum width (default 320); expansion resolves it into the layout, without a per-item width override. Rows form lines greedily from chart minimum widths plus a 16-pixel gap. A chart wider than the viewport occupies its own line and shrinks. The entire available width is divided by `weight` (default 1), fixing charts at their minimum when necessary before redistributing the remainder. Minimum widths 480 and 280 with weights 2:1, in a 1076-pixel row, become approximately 706.7 and 353.3; at 700 pixels they wrap. Charts in a line share the tallest preferred height (default 280).
+A layout is a tree of `stack`, `row`, `heading` and chart leaves. Every chart and repeated group uses the same readability minimum of 24em; manifests do not specify widths. Rows wrap when another chart plus the 16-pixel gap would leave insufficient room. The minimum scales with the browser's inherited font size. A viewport narrower than one chart's minimum still gets a full-width chart without horizontal overflow. Extra space is divided by `weight` (default 1), respecting that shared minimum. Charts in a line share the tallest preferred height (default 280).
 
 In a vertical stack, an item's `weight` multiplies its preferred `height` (or 280 by default): weight 2 has twice the height of weight 1 at the same base height. This also applies to a whole row in the stack; weights on that row's children control horizontal proportions. Collapsed panels and headings retain fixed sizes. Fit-to-screen layout preserves these proportions when distributing viewport height.
 
-The browser implements row weights with flexbox (`flex: weight weight 0; min-width: min(chartMinWidth, 100%)`). Exports and the framebuffer use `internal/layout`.
+The browser uses flexbox (`flex: weight weight 0; min-width: min(24em, 100%)`). Exports and the framebuffer use `internal/layout`, resolving the same 24em rule against the default 14px UI font (336px).
 
 ```yaml
-# ClusterChart.spec
-minWidth: 480
 # ClusterDashboard.spec.layout
 stack:
   - {chartRef: node-cpu}             # weight defaults to 1
@@ -410,7 +408,7 @@ Planned: MPEG-TS (MPEG-2/H.264) for mpv/VLC and Ogg Theora for Firefox 3.5 `<vid
 
 - **Input:** it fetches `dashboard.json` from a public or unlisted link and renders locally at the framebuffer's resolution.
 - **Density:** layout is in CSS-like pixels, rasterized at the display's density, about DPI ÷ 45 in quarter steps and at least 2, so text is twice a browser's size for reading from a distance (`-scale` overrides). Under Wayland, DPI comes from the `wl_output` physical size and mode of the monitor showing the window, at least the compositor's integer scale, and buffers use `set_buffer_scale` so text stays sharp. On a framebuffer, DPI comes from the connected monitor's EDID.
-- **Output:** on a console, the Linux framebuffer: geometry comes from sysfs, and pixels are written as BGRA, RGBA or RGB565 with plain writes, so it needs neither ioctl nor cgo. Under Wayland, an xdg-shell window with shared-memory buffers in pure Go: fullscreen by default, borderless when windowed, resized frames redrawn immediately, F toggles fullscreen and Esc quits. Planned: an X11 output through pure-Go `xgb` for X sessions, and DRM/KMS dumb buffers for consoles on kernels built without `/dev/fbN` (fbdev survives only as DRM emulation, and distros may drop it since `CONFIG_FB_DEVICE`).
+- **Output:** on a console, the Linux framebuffer: geometry comes from sysfs, and pixels are written as BGRA, RGBA or RGB565 with plain writes, so it needs neither ioctl nor cgo. Under Wayland, an xdg-shell window with shared-memory buffers in pure Go: fullscreen by default, borderless when windowed, resized frames redrawn immediately, F toggles fullscreen and Esc quits. Planned: an X11 output through pure-Go `xgb` for X sessions.
 - **Selection:** `-var label=value` binds variables (`-list-vars` prints them with their values) and `-range` sets the span. `-url` takes display URLs or, on an anonymous installation, ordinary `/dashboards/NAME?var-…` links whose variables apply to that dashboard only.
 - **Rotation:** several `-url` values rotate, each shown for `-cycle` (default 1m) with a thin progress bar along the bottom counting down to the next. The bar is drawn over the last rendered frame, so it does not re-render the dashboard.
 - **Sliding:** `-slide N` redraws N times per second with every time axis shifted by the time since the last fetch, so charts drift left continuously instead of jumping on each refresh. Offline views stay frozen.
@@ -421,10 +419,10 @@ Planned: MPEG-TS (MPEG-2/H.264) for mpv/VLC and Ogg Theora for Firefox 3.5 `<vid
 
 ## Metric explorer
 
-`/explore` is the Go port of the spike's main view, for chart authors. The pieces:
+`/explore` is the metric discovery view for chart authors. The pieces:
 
 - **Job list:** every scrape job of a referenced Prometheus. In `rbac` mode a job appears only when the viewer may `get` every PodMonitor, ServiceMonitor, Probe and ScrapeConfig whose scrape pool produces it; jobs never attributed to a monitor stay hidden. Tenant scoping applies on top, as on dashboards.
-- **Search:** global over family names, titles, jobs and help text, with the spike’s ranked subsequence matching (exact, prefix, substring, then fuzzy). Independent Gauge/Counter/Histogram/State/Info filters and known-prefix filters apply across jobs. Matches render as live chart previews, loaded in pages of 24 and queried only near the viewport. Visible charts refresh every 15 seconds; refresh discovery explicitly reloads the catalog.
+- **Search:** global over family names, titles, jobs and help text, with ranked subsequence matching (exact, prefix, substring, then fuzzy). Independent Gauge/Counter/Histogram/State/Info filters and known-prefix filters apply across jobs. Matches render as live chart previews, loaded in pages of 24 and queried only near the viewport. Visible charts refresh every 15 seconds; refresh discovery explicitly reloads the catalog.
 - **Job page:** its targets, monitors, scrape interval and namespace label. It shows filters for entity labels (node, instance, namespace, pod, container, device…) and a lazily loaded grid of every family's default chart, with the exporter's own metrics before runtime plumbing (`go_`, `process_`). Info and unsupported families are listed with reasons.
 - Conflicting global metric metadata is resolved against the exact scrape job. OpenMetrics counter-family metadata is assigned to its `_total` sample when a separate base-name sample exists; it is not applied to that base sample. Genuine disagreements within a job remain unsupported.
 - Generated titles strip numeric suffixes, trailing units and underscores; configured chart titles remain authoritative. Raw metric names remain in selectors and detail views.
@@ -440,7 +438,7 @@ The API is:
 
 Every query goes through the same compiler and selector check as dashboards. State-like families without a decoder fall back to raw value lines with a note.
 
-Planned: info-join suggestions (ported from the spike) and saving a view directly as a ClusterChart for administrators.
+Planned: info-join suggestions and saving a view directly as a ClusterChart for administrators.
 
 ## Runtime and operation
 
@@ -550,24 +548,24 @@ Roles are the only semantic series classification. Reference membership, directi
 Optional `details.splitBy` overrides automatic detail grouping; an empty list keeps a combined view. `referenceRevealAt` overrides the adaptive reference threshold, defaulting to 0.7. These declare chart intent while inference algorithms, semantic state colors and geometry remain in Go; browser interaction preferences stay in local storage.
 
 
-### Bounded historical chart fallback
+### Empty charts and last sample lookup
 
-`ChartSpec.noData` opts a chart into `fallback: latest`, with `maxLookback`
-(default 24h, bounded to 1m–30d and installation MaxRange). Empty policy charts
-remain expanded with a scoped/time-bounded absence message. The server resolves
-retained metric families for exact jobs, compiles with the original authorization
-scope and filters, then probes finite outputs of the same query expressions in
-progressively older windows. It refines the latest occupied interval on a 15s
-grid and evaluates the original chart at that historical end. This handles idle
-rate counters and NaN histogram quantiles rather than using a recent raw scrape
-as evidence of chart data. Native histogram outputs remain supported.
+Empty charts stay expanded with "No samples for this window". No chart-spec
+setting is required. A bounded lookup finds the last finite chart-query result
+and displays its absolute timestamp and age in the same empty box. The selected
+window remains unchanged and older samples are never rendered.
 
-Frame `noData` records the selected start/end, lookup bound, last available chart
-timestamp and whether the frame is historical. Chart start/end identify the real
-rendered window. Shared SVG/raster rendering displays a dedicated Historical
-banner; the web component preserves expanded empty states. No global dashboard
-time selection is rewritten. Opted-in jobs are not treated as required active
-scrapes when listing dashboard availability. Authorization precedes cache access;
-queries preserve exact scoped selectors, failures stay failures and lookups are
-bounded by time, query count and sample limits. Source catalog augmentation is
-request-local and never changes the global discovery catalog or explorer grants.
+The lookback is 24h, capped by installation MaxRange. A sparse wide subquery
+uses about 288 evaluation times, followed by a 15s refinement around the newest
+result found. Short activity between sparse steps can be missed; a lookup that
+finds nothing reports only its search bound. It has a 20s deadline and normal
+engine limits, with at most 50,000 returned samples per query. All-jobs charts
+keep the empty message without running the last-sample lookup.
+
+Frame `noData` records the selected start/end, lookup bound and last available
+chart-result timestamp. Shared SVG/raster rendering shows the empty message and
+last-sample details; the web component preserves expanded empty states. Missing
+required jobs remain visible in dashboard availability. Authorization precedes
+cache access; exact scoped selectors and selected labels are preserved. Query
+failures and partial responses never become absence claims. Catalog augmentation
+for retained families is request-local and never changes global discovery.

@@ -118,7 +118,7 @@ func New(ctx context.Context, cfg Config) (*Authenticator, error) {
 		return nil, fmt.Errorf("AUTH_MODE must be rbac, oidc or anonymous")
 	}
 	if cfg.Issuer == "" || cfg.ClientID == "" || cfg.ClientSecret == "" || cfg.RedirectURI == "" {
-		return nil, fmt.Errorf("%s mode requires OIDC_IDP_URI, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET and OIDC_CLIENT_URI", cfg.Mode)
+		return nil, fmt.Errorf("%s mode requires an OIDC issuer, client ID, client secret and redirect URI", cfg.Mode)
 	}
 	ru, err := url.Parse(cfg.RedirectURI)
 	if err != nil || ru.Scheme != "https" || ru.Host == "" {

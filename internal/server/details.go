@@ -24,16 +24,19 @@ type detailFilter struct {
 }
 
 type panelDetails struct {
-	Filters    []detailFilter `json:"filters,omitempty"`
-	Labels     []splitLabel   `json:"labels"`
-	Suggested  []string       `json:"suggested"`
-	Split      []string       `json:"split"`
-	Groups     []panelGroup   `json:"groups,omitempty"`
-	MoreGroups int            `json:"moreGroups,omitempty"`
-	Height     float64        `json:"height"`
+	StackLabels []splitLabel   `json:"stackLabels,omitempty"`
+	StackBy     string         `json:"stackBy,omitempty"`
+	Filters     []detailFilter `json:"filters,omitempty"`
+	Labels      []splitLabel   `json:"labels"`
+	Suggested   []string       `json:"suggested"`
+	Split       []string       `json:"split"`
+	Groups      []panelGroup   `json:"groups,omitempty"`
+	MoreGroups  int            `json:"moreGroups,omitempty"`
+	Height      float64        `json:"height"`
 }
 
 type panelGroup struct {
+	Frame    *frame.Frame        `json:"frame,omitempty"`
 	ID       string              `json:"id"`
 	Title    string              `json:"title"`
 	SVG      string              `json:"svg"`

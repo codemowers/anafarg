@@ -8,9 +8,7 @@ import (
 	"time"
 )
 
-// The formatting rules port the spike's shared unit helpers
-// (spike/index.html) and its assertions (spike/test_units.mjs); ui/embed.js
-// implements the same rules for the browser.
+// ui/embed.js implements the same formatting rules for the browser.
 
 // Number rounds to three significant digits without exponent or grouping.
 func Number(v float64) string {

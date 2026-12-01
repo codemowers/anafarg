@@ -5,13 +5,12 @@ import (
 	"testing"
 )
 
-// The weights example from DESIGN.md: minimum widths 480 and 280, gap 16,
-// weights 2:1. At 1076 px the 1060 available pixels split 2:1; at 700 px the
-// children wrap.
+// Rows share a font-relative readability minimum. Extra width follows
+// weights, and panels wrap when two shared minima no longer fit.
 func TestWeightsAndWrapping(t *testing.T) {
 	stack := []Item{{Row: &Row{Children: []Item{
-		{ID: "a", MinWidth: 480, Weight: 2},
-		{ID: "b", MinWidth: 280, Weight: 1, Height: 320},
+		{ID: "a", Weight: 2},
+		{ID: "b", Weight: 1, Height: 320},
 	}}}}
 	boxes, h := Compute(stack, 1076)
 	if len(boxes) != 2 || math.Abs(boxes[0].W-1060.0*2/3) > 1e-9 || math.Abs(boxes[1].W-1060.0/3) > 1e-9 || math.Abs(boxes[1].X-(1060.0*2/3+Gap)) > 1e-9 {
@@ -20,8 +19,8 @@ func TestWeightsAndWrapping(t *testing.T) {
 	if boxes[0].H != 320 || h != 320 {
 		t.Fatalf("a row shares its tallest child's height: %+v %v", boxes, h)
 	}
-	boxes, h = Compute(stack, 700)
-	if boxes[0].Y != 0 || boxes[1].Y != 280+Gap || boxes[0].W != 700 || boxes[1].W != 700 {
+	boxes, h = Compute(stack, 680)
+	if boxes[0].Y != 0 || boxes[1].Y != 280+Gap || boxes[0].W != 680 || boxes[1].W != 680 {
 		t.Fatalf("expected wrapping, got %+v", boxes)
 	}
 	if h != 280+Gap+320 {
@@ -30,9 +29,9 @@ func TestWeightsAndWrapping(t *testing.T) {
 }
 
 func TestWideChildShrinks(t *testing.T) {
-	stack := []Item{{Row: &Row{Children: []Item{{ID: "a", MinWidth: 900}}}}}
-	boxes, _ := Compute(stack, 400)
-	if boxes[0].W != 400 {
+	stack := []Item{{Row: &Row{Children: []Item{{ID: "a"}}}}}
+	boxes, _ := Compute(stack, 240)
+	if boxes[0].W != 240 {
 		t.Fatalf("child wider than the viewport must shrink: %+v", boxes)
 	}
 }
@@ -81,5 +80,19 @@ func TestCollapseShrinksOnlyFullyEmptyLines(t *testing.T) {
 	boxes, _ = ComputeFill(Collapse(stack, map[string]bool{"c": true, "d": true}), 1000, 900)
 	if boxes[2].H != CollapsedHeight || boxes[0].H != 900-Gap-CollapsedHeight {
 		t.Fatalf("fill: %+v", boxes)
+	}
+}
+
+func TestSharedMinimumWrapBoundary(t *testing.T) {
+	minimum := float64(PanelMinWidthEm * BaseFontSize)
+	stack := []Item{{Row: &Row{Children: []Item{{ID: "a", Weight: 2}, {Stack: []Item{{ID: "b"}}, Weight: 1}}}}}
+	width := 2*minimum + Gap
+	boxes, _ := Compute(stack, width)
+	if boxes[0].Y != boxes[1].Y || boxes[0].W != minimum || boxes[1].W != minimum {
+		t.Fatalf("charts and repeated groups share the same minimum: %+v", boxes)
+	}
+	boxes, _ = Compute(stack, width-1)
+	if boxes[1].Y <= boxes[0].Y || boxes[0].W != width-1 || boxes[1].W != width-1 {
+		t.Fatalf("wrap before readability minimum is violated: %+v", boxes)
 	}
 }

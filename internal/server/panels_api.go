@@ -44,7 +44,7 @@ var errNoPanel = errors.New("no such panel")
 func (s *Server) panel(w http.ResponseWriter, r *http.Request, a *access) {
 	width := floatParam(r, "w", 640, 160, 3840)
 	height := floatParam(r, "h", layout.DefaultHeight, layout.CollapsedHeight, 2160)
-	fr, _, _, err := s.evalPanel(r, a, r.PathValue("id"), width)
+	fr, expanded, params, err := s.evalPanel(r, a, r.PathValue("id"), width)
 	if errors.Is(err, errNoPanel) {
 		writeError(w, http.StatusNotFound, "notfound", "No such panel.")
 		return
@@ -53,7 +53,20 @@ func (s *Server) panel(w http.ResponseWriter, r *http.Request, a *access) {
 		writeError(w, http.StatusBadRequest, frame.ErrConfig, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, s.panelResult(r, fr, width, height, "p"+sanitizeID(fr.ID)), a.cache())
+	response := s.panelResult(r, fr, width, height, "p"+sanitizeID(fr.ID))
+	if pn := expanded.Panels[r.PathValue("id")]; pn != nil && pn.Spec != nil && r.URL.Query().Get("split") != "" {
+		bound := params
+		bound.Vars = map[string][]string{}
+		for k, v := range params.Vars {
+			bound.Vars[k] = v
+		}
+		for k, v := range pn.Bindings {
+			bound.Vars[k] = v
+		}
+		style := panel.Style{ColorBy: a.d.Spec.ColorBy, Colors: a.d.Spec.Colors}
+		response = s.chartDetailResult(r, a.viewer, pn.Spec, pn.Ref, style, bound, fr, width, height, "p"+sanitizeID(fr.ID))
+	}
+	writeJSON(w, http.StatusOK, response, a.cache())
 }
 
 func sanitizeID(id string) string {
@@ -135,5 +148,5 @@ func (s *Server) chart(w http.ResponseWriter, r *http.Request) {
 		s.writeFrame(w, r, fr, file, width, height, "private, no-store")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.panelResult(r, fr, width, height, "c"+sanitizeID(name)), "private, no-store")
+	writeJSON(w, http.StatusOK, s.chartDetailResult(r, v, &spec, ref, panel.Style{}, p, fr, width, height, "c"+sanitizeID(name)), "private, no-store")
 }

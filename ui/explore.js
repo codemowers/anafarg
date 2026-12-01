@@ -65,7 +65,7 @@ function push(s, replace = false) {
   if (replace) history.replaceState(null, "", url); else history.pushState(null, "", url);
 }
 
-// Ranking ported from the spike; each token must match within one field.
+// Each search token must match within one field.
 function combineSearchScores(scores){
   if(!scores.length)return 0;
   if(scores.some(score=>!Number.isFinite(score)))return Infinity;
@@ -644,6 +644,9 @@ export class Explorer {
     const split = el("select", { "aria-label": "Split charts by label", disabled: true, onchange: () => change({ split: split.value }) },
       el("option", { value: "", text: "Combined chart" }),
       this.s.split ? el("option", { value: this.s.split, text: this.s.split, selected: true }) : null);
+    const stack = el("select", { "aria-label": "Stack series by label", onchange: () => {
+      change(stack.value ? { agg: "sum", by: [stack.value], render: "area", split: "" } : { agg: "", by: [], render: "", split: "" });
+    } });
     const by = el("details", { class: "x-label-picker", hidden: !this.s.agg, open: this.keepLabelsOpen });
     by.addEventListener("toggle", () => { if (by.isConnected) this.keepLabelsOpen = by.open; });
     const bySummary = el("summary", { text: "Keep labels: " + (this.s.by.join(", ") || "none") });
@@ -657,6 +660,9 @@ export class Explorer {
         change({ split: selected, by: kept });
         return;
       }
+      const stackedBy = this.s.render === "area" && this.s.agg === "sum" && this.s.by.length === 1 ? this.s.by[0] : "";
+      stack.disabled = !available.length;
+      stack.replaceChildren(el("option", { value: "", text: "Separate series" }), ...available.map((name) => el("option", { value: name, text: "Stack by " + name, selected: name === stackedBy })));
       split.disabled = !available.length;
       by.hidden = !this.s.agg || !available.length;
       split.title = available.length ? "One chart for each label value" : "No unfiltered labels with multiple values remain";
@@ -675,6 +681,7 @@ export class Explorer {
       modes.querySelector(".x-query-controls").append(el("label", {}, "Top series", top));
     }
     modes.querySelector(".x-display-controls").append(el("label", {}, "Split charts", split));
+    if (family.type === "line" || family.type === "rate") modes.querySelector(".x-display-controls").append(el("label", {}, "Stack series", stack));
     const diagnostic = this.diagnostics(family);
     const value = el("span", { class: "x-metric-value" });
     const heading = this.metricHeading(family, null, value, "h1");

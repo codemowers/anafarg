@@ -116,7 +116,16 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 	}
 
 	if fr.NoMatch && fr.Error == nil && fr.NoData != nil {
-		drawMessage(c, x+pad, y+pad+28, w-2*pad, h-2*pad-28, "No data in the selected range and filters", fr.NoData.Message, t.Muted, o)
+		message := fr.NoData.Message
+		if fr.NoData.LastAvailable > 0 {
+			at := time.UnixMilli(fr.NoData.LastAvailable)
+			now := o.Now
+			if now.IsZero() {
+				now = time.Now()
+			}
+			message = "Last sample: " + at.In(o.loc()).Format("2006-01-02 15:04:05 MST") + " (" + units.Age(float64(at.UnixMilli())/1000, now) + ")"
+		}
+		drawMessage(c, x+pad, y+pad+28, w-2*pad, h-2*pad-28, "No samples for this window", message, t.Muted, o)
 		return Geometry{}
 	}
 	if fr.NoMatch && fr.Error == nil {
@@ -128,11 +137,6 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 		return Geometry{}
 	}
 	headerHeight := 24.0
-	if fr.NoData != nil && fr.NoData.Historical {
-		message := "Historical · last data " + time.UnixMilli(fr.NoData.LastAvailable).In(o.loc()).Format("2006-01-02 15:04:05 MST")
-		c.Text(x+pad, y+pad+33, Ellipsize(message, 11, Medium, w-2*pad), 11, t.Warning, Start, Medium)
-		headerHeight += 22
-	}
 	if o.HideHeader {
 		headerHeight = 0
 	}
@@ -183,9 +187,6 @@ func headerNotes(fr *frame.Frame) string {
 	var parts []string
 	if fr.Stale {
 		parts = append(parts, "stale")
-	}
-	if fr.NoData != nil && fr.NoData.Historical {
-		parts = append(parts, "historical")
 	}
 	if fr.Scoped {
 		parts = append(parts, "your namespaces")

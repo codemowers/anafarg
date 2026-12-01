@@ -24,7 +24,7 @@ func main() {
 	}
 	roots := flag.Args()
 	if len(roots) == 0 {
-		roots = []string{"chart", "skaffold.yaml"}
+		roots = []string{"chart", "examples", "skaffold.yaml"}
 	}
 	failed, checked := false, 0
 	seen := map[string]bool{}

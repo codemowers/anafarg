@@ -112,10 +112,10 @@ var smartAttributes = map[string][2]string{
 }
 
 var (
-	// typeUnit is the spike's narrow set: a suffix that makes an untyped
+	// typeUnit matches a narrow set of suffixes that make an untyped
 	// family a sampled line.
 	typeUnit = regexp.MustCompile(`_(seconds|bytes|ratio)(?:_summary)?(?:_total|_count|_sum)?$`)
-	// displayUnit is the spike's full unit list, matched after stripping
+	// displayUnit matches display units after stripping
 	// counter and histogram suffixes.
 	componentSuffix = regexp.MustCompile(`_(?:total|sum|count|bucket)$`)
 	displayUnit     = regexp.MustCompile(`_(bytes|bits|seconds|milliseconds|microseconds|nanoseconds|minutes|hours|days|years|ratio|percent|hertz|celsius|kelvin|volts|amperes|watts|joules|meters|grams)$`)

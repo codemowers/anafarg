@@ -123,7 +123,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request, a *access) {
 		"time":      map[string]string{"range": rng, "updateInterval": interval},
 		"variables": vars, "layout": e.Layout, "titles": titles,
 		"dynamicLayout": len(e.Repeats) > 0,
-		"defaults":      map[string]int{"height": layout.DefaultHeight, "minWidth": layout.DefaultMinWidth, "gap": layout.Gap},
+		"defaults":      map[string]int{"height": layout.DefaultHeight, "minWidthEm": layout.PanelMinWidthEm, "gap": layout.Gap},
 		"scope":         scopeInfo(a.viewer),
 	}, a.cache())
 }

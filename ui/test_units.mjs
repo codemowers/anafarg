@@ -1,4 +1,4 @@
-// Browser unit formatting must match internal/units (and the spike):
+// Browser unit formatting must match internal/units:
 //   node ui/test_units.mjs
 import assert from "node:assert/strict";
 import { formatValue as fmt, duration, ageDuration, sortLabelValues } from "./embed.js";
@@ -32,5 +32,5 @@ assert.equal(fmt(now - 55.378, "seconds", false, true, now), "55s ago");
 console.log(`${cases.length + 8} unit checks passed`);
 assert.deepEqual(sortLabelValues(["10", "2", "1"]), ["1", "2", "10"]);
 assert.deepEqual(sortLabelValues(["1e2", "-2", ".5", "0", "1.25"]), ["-2", "0", ".5", "1.25", "1e2"]);
-assert.deepEqual(sortLabelValues(["10", "speaker", "2"]), ["10", "speaker", "2"]);
+assert.deepEqual(sortLabelValues(["10", "item", "2"]), ["10", "item", "2"]);
 assert.deepEqual(sortLabelValues(["NaN", "2", "1"]), ["NaN", "2", "1"]);

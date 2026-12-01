@@ -310,6 +310,7 @@ function chartDetail(path, title, fromDashboard) {
   if (!state.range) state.range = fromDashboard ? "6h" : "1h";
   const query = new URLSearchParams(location.search);
   let split = query.get("split") || "auto";
+  let stackBy = query.get("stack-by") || "";
   let stateLabel = query.get("filter-label") || "", stateValue = query.get("filter-value") || "";
   const groupHost = el("div", { class: "chart-groups" });
   let groupPanels = [];
@@ -318,6 +319,7 @@ function chartDetail(path, title, fromDashboard) {
     url.searchParams.set("range", state.range);
     if (state.end) url.searchParams.set("end", state.end); else url.searchParams.delete("end");
     if (split === "auto") url.searchParams.delete("split"); else url.searchParams.set("split", split);
+    if (stackBy) url.searchParams.set("stack-by",stackBy); else url.searchParams.delete("stack-by");
     if (filter.value) url.searchParams.set("filter", filter.value); else url.searchParams.delete("filter");
     for (const [key,value] of [["filter-label",stateLabel],["filter-value",stateValue]]) {
       if (value) url.searchParams.set(key,value); else url.searchParams.delete(key);
@@ -326,6 +328,7 @@ function chartDetail(path, title, fromDashboard) {
   };
   const params = () => {
     const out = [["range", state.range], ["split", split]];
+    if (stackBy) out.push(["stack-by",stackBy]);
     if (filter.value) out.push(["filter", filter.value]);
     if (stateLabel && stateValue) out.push(["filter-label",stateLabel],["filter-value",stateValue]);
     if (state.end) out.push(["end", state.end]);
@@ -345,6 +348,10 @@ function chartDetail(path, title, fromDashboard) {
   const groupSelect = el("select", { "aria-label": "Split charts by label", onchange: () => {
     split = groupSelect.value; updateURL(); view.load();
   } });
+  const stackSelect = el("select", { "aria-label": "Stack series by label", onchange: () => {
+    stackBy = stackSelect.value; split = "none"; updateURL(); view.load();
+  } });
+  stackSelect.hidden = true;
   let filterTimer;
   filter.addEventListener("input", () => {
     clearTimeout(filterTimer);
@@ -376,12 +383,16 @@ function chartDetail(path, title, fromDashboard) {
       valueSelect.replaceChildren(el("option", { value: "", text: "All values" }), ...sortLabelValues([...new Set([...values, ...(stateValue ? [stateValue] : [])])]).map((value) => el("option", { value, text: value })));
       valueSelect.value = stateValue;
       valueSelect.disabled = !stateLabel;
+      const stackLabels = details?.stackLabels || [];
+      stackSelect.hidden = !stackLabels.length;
+      stackSelect.replaceChildren(el("option",{value:"",text:"Chart default stacking"}), ...stackLabels.filter((label)=>label.count>1).map((label)=>el("option",{value:label.name,text:"Stack by "+label.name+" ("+label.count+")"})));
+      stackSelect.value = stackBy;
       const selected = details?.split || [];
       const automatic = details?.suggested || [];
       const options = [el("option", { value: "auto", text: "Automatic" + (automatic.length ? " · " + automatic.join(" + ") : " · combined chart") }),
         el("option", { value: "none", text: "Combined chart" })];
       if (automatic.length > 1) options.push(el("option", { value: automatic.join(","), text: "Split by " + automatic.join(" + ") }));
-      for (const label of details?.labels || []) options.push(el("option", { value: label.name, text: "Split by " + label.name + " (" + label.count + ")" }));
+      for (const label of (details?.labels || []).filter((label)=>label.count>1)) options.push(el("option", { value: label.name, text: "Split by " + label.name + " (" + label.count + ")" }));
       if (split !== "auto" && split !== "none" && !options.some((o) => o.value === split)) options.push(el("option", { value: split, text: "Split by " + split.replaceAll(",", " + ") }));
       groupSelect.replaceChildren(...options);
       groupSelect.value = split;
@@ -391,7 +402,7 @@ function chartDetail(path, title, fromDashboard) {
       for (const group of details?.groups || []) {
         const panel = new PanelView({ client, path, params: () => [], static: true, height: group.height, title: group.title });
         groupHost.append(el("section", { class: "chart-group" }, el("h2", { text: group.title }), panel.root));
-        panel.show({ ...group, frame: selectFrame(frame,group) });
+        panel.show({ ...group, frame: group.frame || selectFrame(frame,group) });
         groupPanels.push(panel);
       }
       view.root.classList.toggle("chart-overview-grouped", groupPanels.length > 0);
@@ -413,7 +424,7 @@ function chartDetail(path, title, fromDashboard) {
   host.hidden = false; host.replaceChildren(markerControl(client));
   document.getElementById("time-window").replaceChildren(range);
   main.replaceChildren(el("div", { class: "page chart-detail-page" },
-    el("div", { class: "chart-data-controls" }, filter, labelSelect, valueSelect, groupSelect, prometheusLinks, status), view.root, groupHost));
+    el("div", { class: "chart-data-controls" }, filter, labelSelect, valueSelect, groupSelect, stackSelect, prometheusLinks, status), view.root, groupHost));
   view.load();
   let resize;
   new ResizeObserver(() => { clearTimeout(resize); resize = setTimeout(() => {

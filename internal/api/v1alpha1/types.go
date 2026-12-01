@@ -12,9 +12,7 @@ import (
 	"math"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/codemowers/anafarg/internal/presentation"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -161,52 +159,14 @@ type Snapshot struct {
 	By []string `json:"by"`
 }
 
-// NoDataPolicy opts a chart into a bounded, scope-preserving historical lookup.
-type NoDataPolicy struct {
-	Fallback    string `json:"fallback"`
-	MaxLookback string `json:"maxLookback,omitempty"`
-}
-
-func (p *NoDataPolicy) Lookback() (time.Duration, error) {
-	if p == nil {
-		return 0, nil
-	}
-	if p.Fallback != "latest" {
-		return 0, fmt.Errorf("noData.fallback must be latest")
-	}
-	value := p.MaxLookback
-	if value == "" {
-		return 24 * time.Hour, nil
-	}
-	var d time.Duration
-	var err error
-	if days, ok := strings.CutSuffix(value, "d"); ok {
-		var n int64
-		n, err = strconv.ParseInt(days, 10, 32)
-		if n < 0 || n > 30 {
-			return 0, fmt.Errorf("noData.maxLookback must be between 1m and 30d")
-		}
-		d = time.Duration(n) * 24 * time.Hour
-	} else {
-		d, err = time.ParseDuration(value)
-	}
-	if err != nil || d < time.Minute || d > 30*24*time.Hour {
-		return 0, fmt.Errorf("noData.maxLookback must be between 1m and 30d")
-	}
-	return d, nil
-}
-
 type ChartSpec struct {
-	NoData            *NoDataPolicy        `json:"noData,omitempty"`
 	Details           *presentation.Detail `json:"details,omitempty"`
 	ReferenceRevealAt *float64             `json:"referenceRevealAt,omitempty"`
-	// MinWidth is the chart's preferred minimum width when dashboards wrap rows.
-	MinWidth      int        `json:"minWidth,omitempty"`
-	ReferenceView string     `json:"referenceView,omitempty"`
-	Snapshot      *Snapshot  `json:"snapshot,omitempty"`
-	Title         string     `json:"title,omitempty"`
-	Description   string     `json:"description,omitempty"`
-	PrometheusRef *ObjectRef `json:"prometheusRef,omitempty"`
+	ReferenceView     string               `json:"referenceView,omitempty"`
+	Snapshot          *Snapshot            `json:"snapshot,omitempty"`
+	Title             string               `json:"title,omitempty"`
+	Description       string               `json:"description,omitempty"`
+	PrometheusRef     *ObjectRef           `json:"prometheusRef,omitempty"`
 
 	// Exactly one source.
 	Metric  *FamilyRef  `json:"metric,omitempty"`
@@ -277,11 +237,10 @@ type Variable struct {
 }
 
 type Catalog struct {
-	Job      string   `json:"job"`
-	Include  []string `json:"include,omitempty"`
-	Types    []string `json:"types,omitempty"`
-	MinWidth int      `json:"minWidth,omitempty"`
-	Limit    int      `json:"limit,omitempty"`
+	Job     string   `json:"job"`
+	Include []string `json:"include,omitempty"`
+	Types   []string `json:"types,omitempty"`
+	Limit   int      `json:"limit,omitempty"`
 }
 
 type Row struct {
@@ -432,16 +391,6 @@ func (c *ChartSpec) Families() []FamilyRef {
 
 // Validate checks local invariants that do not need discovery.
 func (c *ChartSpec) Validate() error {
-	if _, err := c.NoData.Lookback(); err != nil {
-		return err
-	}
-	if c.NoData != nil {
-		for _, ref := range c.Families() {
-			if ref.Job == "*" {
-				return fmt.Errorf("noData requires exact source jobs")
-			}
-		}
-	}
 	if c.ReferenceRevealAt != nil && (math.IsNaN(*c.ReferenceRevealAt) || math.IsInf(*c.ReferenceRevealAt, 0) || *c.ReferenceRevealAt <= 0 || *c.ReferenceRevealAt > 1) {
 		return fmt.Errorf("referenceRevealAt must be within (0,1]")
 	}
@@ -449,9 +398,6 @@ func (c *ChartSpec) Validate() error {
 		return fmt.Errorf("details.splitBy takes at most three labels")
 	}
 
-	if c.MinWidth < 0 || c.MinWidth > 3840 {
-		return fmt.Errorf("minWidth must be between 1 and 3840, or omitted")
-	}
 	sources := 0
 	if c.Metric != nil {
 		sources++

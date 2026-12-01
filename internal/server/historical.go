@@ -22,21 +22,15 @@ import (
 )
 
 func (s *Server) EvalChart(ctx context.Context, v Viewer, id string, spec *v1alpha1.ChartSpec, ref v1alpha1.ObjectRef, style panel.Style, p evalParams) *frame.Frame {
-	if spec.NoData == nil {
-		return s.evalChart(ctx, v, id, spec, ref, style, p, nil)
-	}
 	if err := spec.Validate(); err != nil {
 		return errorFrame(id, spec.Title, frame.ErrConfig, err.Error(), p.Now)
 	}
-	lookback, _ := spec.NoData.Lookback()
-	if s.MaxRange > 0 && lookback > s.MaxRange {
-		lookback = s.MaxRange
-	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
+	lookback := s.lastSampleLookback()
 	info := &frame.NoData{SelectedStart: p.Now.Add(-p.Range).UnixMilli(), SelectedEnd: p.Now.UnixMilli(), MaxLookback: lookback.Milliseconds()}
 	empty := func() *frame.Frame {
-		info.Message = "No matching chart data found within " + humanRange(lookback) + " before the selected end time."
+		if info.LastAvailable == 0 {
+			info.Message = "No earlier samples found within " + humanRange(lookback) + " before the selected end time."
+		}
 		return &frame.Frame{ID: id, Title: spec.Title, Kind: catalog.KindLine, Start: info.SelectedStart, End: info.SelectedEnd, EvaluatedAt: p.Now.UnixMilli(), NoMatch: true, NoData: info}
 	}
 	src, err := s.Registry.Source(ctx, ref)
@@ -47,18 +41,53 @@ func (s *Server) EvalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 	if err != nil {
 		return errorFrame(id, spec.Title, frame.ErrUpstream, "Discovery failed: "+err.Error(), p.Now)
 	}
-	cat, missing, err := s.historicalCatalog(ctx, v, src, cat, spec, p, lookback)
-	if err != nil {
-		return historyError(id, spec.Title, err, p.Now)
+	// Ordinary charts use current discovery and the normal query/cache path.
+	// Recover retained families only when an exact declared source is absent.
+	needsHistory := false
+	wildcard := false
+	for _, family := range spec.Families() {
+		if family.Job == "*" {
+			wildcard = true
+			continue
+		}
+		if _, ok := cat.Family(family.Job, family.Name); !ok {
+			needsHistory = true
+		}
 	}
-	if missing {
-		return empty()
-	}
-	current := s.evalChart(ctx, v, id, spec, ref, style, p, cat)
-	if current.Error != nil || current.Stale || frameHasData(current) {
+	current := s.evalChart(ctx, v, id, spec, ref, style, p, nil)
+	if current.Stale || (current.Error == nil && (len(current.Warnings) > 0 || frameHasData(current))) {
 		return current
 	}
+	if current.Error != nil && (current.Error.Kind != frame.ErrConfig || !needsHistory) {
+		return current
+	}
+	var history *catalog.Catalog
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	if needsHistory {
+		var missing bool
+		history, missing, err = s.historicalCatalog(ctx, v, src, cat, spec, p, lookback)
+		if err != nil {
+			return historyError(id, spec.Title, err, p.Now)
+		}
+		if missing {
+			return empty()
+		}
+		cat = history
+		current = s.evalChart(ctx, v, id, spec, ref, style, p, history)
+		if current.Error != nil || current.Stale || len(current.Warnings) > 0 || frameHasData(current) {
+			return current
+		}
+	}
+	if wildcard {
+		result := empty()
+		result.NoData.Message = "Last sample time unavailable."
+		return result
+	}
 	step := StepFor(p.Range, p.Width)
+	if step < 15*time.Second {
+		step = 15 * time.Second
+	}
 	plan, err := compile.Compile(&compile.Request{Spec: spec, Catalog: cat, Vars: p.Vars, Scope: v.Scope, Step: step, Labels: func(job, metric string) map[string]bool { return s.historicalLabels(ctx, src, job, metric, spec, p) }})
 	if err != nil {
 		return historyError(id, spec.Title, err, p.Now)
@@ -71,25 +100,15 @@ func (s *Server) EvalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 		return empty()
 	}
 	info.LastAvailable = latest.UnixMilli()
-	historical := p
-	// Include the actual final scrape in a step-aligned range without inventing
-	// a sample at the current time. Engine.Instant retains the exact timestamp.
-	historical.Now = latest
-	if !plan.Instant && !engine.Align(latest, step).Equal(latest) {
-		historical.Now = engine.Align(latest, step).Add(step)
+	return empty()
+}
+
+func (s *Server) lastSampleLookback() time.Duration {
+	lookback := 24 * time.Hour
+	if s.MaxRange > 0 && lookback > s.MaxRange {
+		lookback = s.MaxRange
 	}
-	historical.Fixed = true
-	result := s.evalChart(ctx, v, id, spec, ref, style, historical, cat)
-	if result.Error != nil || result.Stale {
-		return result
-	}
-	if !frameHasData(result) {
-		return empty()
-	}
-	info.Historical = true
-	result.NoData = info
-	result.EvaluatedAt = p.Now.UnixMilli()
-	return result
+	return lookback
 }
 
 func historyError(id, title string, err error, now time.Time) *frame.Frame {
@@ -100,7 +119,7 @@ func historyError(id, title string, err error, now time.Time) *frame.Frame {
 	case *engine.LimitError:
 		kind = frame.ErrLimit
 	}
-	return errorFrame(id, title, kind, "Historical lookup: "+err.Error(), now)
+	return errorFrame(id, title, kind, "Last sample lookup: "+err.Error(), now)
 }
 
 func frameHasData(f *frame.Frame) bool {
@@ -235,6 +254,9 @@ func (s *Server) historicalCatalog(ctx context.Context, v Viewer, src *catalog.S
 		requiredRefs[source.String()] = true
 	}
 	for _, ref := range spec.Families() {
+		if ref.Job == "*" {
+			continue
+		}
 		if _, ok := cat.Family(ref.Job, ref.Name); ok {
 			continue
 		}
@@ -280,7 +302,7 @@ func (s *Server) historicalCatalog(ctx context.Context, v Viewer, src *catalog.S
 }
 
 func (s *Server) historicalLabels(ctx context.Context, src *catalog.Source, job, metric string, spec *v1alpha1.ChartSpec, p evalParams) map[string]bool {
-	lookback, _ := spec.NoData.Lookback()
+	lookback := s.lastSampleLookback()
 	selector := metric + "{" + labels.MustNewMatcher(labels.MatchEqual, "job", job).String() + "}"
 	key := src.Ref.String() + "\x00history\x00" + selector + "\x00" + lookback.String()
 	s.labelsMu.Lock()
@@ -323,7 +345,7 @@ func withSelectedLabels(present map[string]bool, vars map[string][]string) map[s
 
 // latestSample finds the latest finite chart-query output, rather than the
 // latest scrape of a counter that may have stopped changing hours earlier.
-// Small recent windows are searched first; older windows double in size.
+// A sparse wide query locates activity, then a local query refines its time.
 func (s *Server) latestSample(ctx context.Context, src *catalog.Source, cat *catalog.Catalog, scope compile.Scope, plan *compile.Plan, end time.Time, lookback time.Duration) (time.Time, error) {
 	if len(plan.Queries) > 16 {
 		return time.Time{}, &engine.LimitError{Msg: "historical lookup exceeded 16 chart queries"}
@@ -356,79 +378,25 @@ func (s *Server) latestSample(ctx context.Context, src *catalog.Source, cat *cat
 		expressions = append(expressions, "("+expression+")")
 	}
 	sort.Strings(expressions)
-	query := func(expr string, at time.Time) ([]prom.Series, error) {
+	expression := "(" + strings.Join(expressions, " or ") + ")"
+	query := func(from, to time.Time, resolution time.Duration) (int64, error) {
+		expr := expression + fmt.Sprintf("[%dms:%dms]", to.Sub(from).Milliseconds(), resolution.Milliseconds())
 		if err := compile.Check(expr, cat, scope); err != nil {
-			return nil, err
+			return 0, err
 		}
-		result, warnings, err := s.Engine.Instant(ctx, src.Ref.String(), src.Client, expr, at, time.Millisecond)
-		if err == nil && len(warnings) > 0 {
-			return nil, fmt.Errorf("incomplete historical query: %s", strings.Join(warnings, "; "))
-		}
-		return result, err
-	}
-	subquery := func(expression string, from, to time.Time) string {
-		return expression + fmt.Sprintf("[%dms:%dms]", to.Sub(from).Milliseconds(), step.Milliseconds())
-	}
-	present := func(from, to time.Time) (bool, error) {
-		terms := make([]string, len(expressions))
-		for i, expression := range expressions {
-			terms[i] = "present_over_time(" + subquery(expression, from, to) + ")"
-		}
-		rows, err := query("max("+strings.Join(terms, " or ")+")", to)
-		for _, row := range rows {
-			for _, point := range row.Points {
-				if point.V == 1 {
-					return true, err
-				}
-			}
-		}
-		return false, err
-	}
-	floor := engine.Align(end, step).Add(-lookback)
-	right := engine.Align(end, step)
-	span := 15 * time.Minute
-	var left time.Time
-	for {
-		left = right.Add(-span)
-		if left.Before(floor) {
-			left = floor
-		}
-		found, err := present(left, right)
+		rows, warnings, err := s.Engine.Instant(ctx, src.Ref.String(), src.Client, expr, to, time.Millisecond)
 		if err != nil {
-			return time.Time{}, err
+			return 0, err
 		}
-		if found {
-			break
+		if len(warnings) > 0 {
+			return 0, fmt.Errorf("incomplete last sample query: %s", strings.Join(warnings, "; "))
 		}
-		if !left.After(floor) {
-			return time.Time{}, nil
-		}
-		right = left
-		span *= 2
-	}
-	for right.Sub(left) > step {
-		middle := time.UnixMilli(left.UnixMilli() + right.Sub(left).Milliseconds()/2)
-		found, err := present(middle, right)
-		if err != nil {
-			return time.Time{}, err
-		}
-		if found {
-			left = middle
-		} else {
-			right = middle
-		}
-	}
-	var latest int64
-	for _, expression := range expressions {
-		rows, err := query(subquery(expression, left, right), right)
-		if err != nil {
-			return time.Time{}, err
-		}
+		var latest int64
 		points := 0
 		for _, row := range rows {
 			points += len(row.Points) + len(row.Histograms)
 			if points > 50000 {
-				return time.Time{}, &engine.LimitError{Msg: "historical refinement exceeded 50000 samples"}
+				return 0, &engine.LimitError{Msg: "last sample lookup exceeded 50000 samples"}
 			}
 			for _, point := range row.Points {
 				if !math.IsNaN(point.V) && !math.IsInf(point.V, 0) && point.T > latest {
@@ -441,7 +409,37 @@ func (s *Server) latestSample(ctx context.Context, src *catalog.Source, cat *cat
 				}
 			}
 		}
+		return latest, nil
 	}
+	// About 288 evaluation times span the lookback (5m across 24h).
+	coarse := time.Duration(math.Ceil(float64(lookback)/float64(288*step))) * step
+	if coarse < time.Minute {
+		coarse = time.Minute
+	}
+	right := engine.Align(end, step)
+	floor := right.Add(-lookback)
+	latest, err := query(floor, right, coarse)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if latest > 0 {
+		left := time.UnixMilli(latest).Add(-coarse)
+		if left.Before(floor) {
+			left = floor
+		}
+		to := time.UnixMilli(latest).Add(coarse)
+		if to.After(right) {
+			to = right
+		}
+		refined, err := query(left, to, step)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if refined > latest {
+			latest = refined
+		}
+	}
+
 	if latest == 0 {
 		return time.Time{}, nil
 	}

@@ -19,18 +19,18 @@ func TestDashboardListKeepsMissingJobs(t *testing.T) {
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
 kind: ClusterDashboard
-metadata: {name: aaa-gpu}
+metadata: {name: aaa-application}
 spec:
-  title: AAA GPU
+  title: AAA Application
   layout:
     stack:
-      - id: gpu
+      - id: application
         chart:
-          metric: {job: drm-exporter, name: drm_memory_used_bytes}
+          metric: {job: application, name: application_memory_bytes}
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
 kind: ClusterDashboard
-metadata: {name: optional-gpu}
+metadata: {name: optional-application}
 spec:
   layout:
     stack:
@@ -38,18 +38,18 @@ spec:
         chart:
           series:
             - {job: node, name: node_cpu_seconds_total}
-            - {job: drm-exporter, name: drm_memory_used_bytes, optional: true}
+            - {job: application, name: application_memory_bytes, optional: true}
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
 kind: ClusterDashboard
-metadata: {name: repeat-gpu}
+metadata: {name: repeat-application}
 spec:
   layout:
     stack:
-      - id: gpu
+      - id: application
         repeat:
           by: node
-          source: {job: drm-exporter, name: drm_memory_used_bytes}
+          source: {job: application, name: application_memory_bytes}
           stack:
             - id: usage
               chart:
@@ -63,8 +63,7 @@ spec:
     stack:
       - id: workers
         chart:
-          noData: {fallback: latest, maxLookback: 7d}
-          metric: {job: agents/agent-workers, name: agent_worker_tokens_total}
+          metric: {job: batch/workers, name: worker_tasks_total}
 `
 	if err := os.WriteFile(filepath.Join(dir, "resources.yaml"), []byte(data), 0600); err != nil {
 		t.Fatal(err)
@@ -98,7 +97,7 @@ spec:
 		}
 		if len(d.MissingJobs) > 0 {
 			seenMissing = true
-			if len(d.MissingJobs) != 1 || d.MissingJobs[0] != "drm-exporter" || (d.Name != "aaa-gpu" && d.Name != "repeat-gpu") {
+			if len(d.MissingJobs) != 1 || !((d.MissingJobs[0] == "application" && (d.Name == "aaa-application" || d.Name == "repeat-application")) || (d.Name == "historical-workers" && d.MissingJobs[0] == "batch/workers")) {
 				t.Fatalf("wrong missing dependencies: %+v", d)
 			}
 		} else if seenMissing {
@@ -106,7 +105,7 @@ spec:
 		}
 	}
 	if !seenMissing {
-		t.Fatal("absent drm-exporter must be reported")
+		t.Fatal("absent application must be reported")
 	}
 }
 
