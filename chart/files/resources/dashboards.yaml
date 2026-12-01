@@ -68,8 +68,12 @@ spec:
       - chartRef: fullest-volumes
         height: 320
       - heading: Object storage
+      # Each on its own line, so a cluster running only one of them gives
+      # the collapsed other one no space.
       - chartRef: minio-bucket-usage
         height: 320
+      - chartRef: garage-storage
+        height: 240
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
 kind: ClusterDashboard

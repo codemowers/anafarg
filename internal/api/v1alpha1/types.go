@@ -200,6 +200,10 @@ func (p *NoDataPolicy) Lookback() (time.Duration, error) {
 }
 
 type ChartSpec struct {
+	// Optional marks a chart whose exporter not every cluster runs. When a
+	// family it reads is not discovered, the chart collapses like one that
+	// matches no series, and dashboards do not count its jobs as required.
+	Optional          bool                 `json:"optional,omitempty"`
 	NoData            *NoDataPolicy        `json:"noData,omitempty"`
 	Details           *presentation.Detail `json:"details,omitempty"`
 	ReferenceRevealAt *float64             `json:"referenceRevealAt,omitempty"`

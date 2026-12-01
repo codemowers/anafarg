@@ -46,7 +46,7 @@ func (s *Server) dashboardMissingJobs(ctx context.Context, d *v1alpha1.ClusterDa
 		}
 	}
 	chart := func(spec *v1alpha1.ChartSpec) {
-		if spec == nil || spec.NoData != nil {
+		if spec == nil || spec.NoData != nil || spec.Optional {
 			return
 		}
 		firstJob := ""

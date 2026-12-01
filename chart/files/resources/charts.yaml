@@ -1076,6 +1076,7 @@ kind: ClusterChart
 metadata:
   name: minio-bucket-usage
 spec:
+  optional: true
   minWidth: 320
   title: MinIO bucket usage
   description: Stored bytes per bucket, deduplicated across MinIO pods.
@@ -1105,6 +1106,46 @@ spec:
       capacity:
         job: minio
         name: minio_bucket_quota_total_bytes
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: garage-storage
+spec:
+  optional: true
+  minWidth: 320
+  title: Garage storage
+  description: Data and metadata volume space of each Garage node.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  unit: bytes
+  aggregate:
+    op: max
+    by:
+      - instance
+      - volume
+  columns:
+    - label: instance
+      title: Node
+    - label: volume
+      title: Volume
+  colorScale:
+    - value: 0.80
+      color: "#2fb990"
+    - value: 0.90
+      color: "#e8c33d"
+    - value: 0.95
+      color: "#e5484d"
+  meters:
+    - title: Space
+      unit: bytes
+      free:
+        job: garage
+        name: garage_local_disk_avail
+      capacity:
+        job: garage
+        name: garage_local_disk_total
 ---
 # ---------- GPU (drm-exporter) ----------
 apiVersion: anafarg.codemowers.io/v1alpha1

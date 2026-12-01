@@ -326,6 +326,10 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 		if errors.As(err, &ae) {
 			return errorFrame(id, title, frame.ErrForbidden, err.Error(), p.Now)
 		}
+		if spec.Optional && compile.IsMissing(err) {
+			// The exporter this chart depends on does not run here.
+			return &frame.Frame{ID: id, Title: title, Kind: catalog.KindLine, Start: p.Now.Add(-p.Range).UnixMilli(), End: p.Now.UnixMilli(), EvaluatedAt: p.Now.UnixMilli(), NoMatch: true}
+		}
 		return errorFrame(id, title, frame.ErrConfig, err.Error(), p.Now)
 	}
 	if plan.OutOfScope != "" {

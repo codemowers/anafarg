@@ -334,6 +334,7 @@ Design choices for readability:
 - Unstacked single series get a faint area fill. Stacked areas are translucent with a crisp top line.
 - Gaps break lines; thresholds are dashed.
 - A panel whose queries match no series on this Prometheus (spinning disks on a cluster without any) collapses to its title line with "no matching series", in the browser, PNG, MJPEG and the framebuffer helper alike. A layout line shrinks only when all its panels collapsed, and `scroll: false` dashboards give the freed space to the other lines. One set of ClusterCharts and ClusterDashboards can thus be applied to every cluster.
+- A chart with `optional: true` depends on an exporter that not every cluster runs (MinIO or Garage object storage). When a family it reads is not discovered, it collapses the same way instead of failing with a configuration error, and dashboard availability does not count its jobs as required.
 - The heatmap merges equal adjacent cells, which keeps the SVG small.
 - Errors render inside the panel with a reason: "No access", "Prometheus unavailable", "Too much data", "Not in this cluster" or "Choose a value".
 

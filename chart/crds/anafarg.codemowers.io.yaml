@@ -271,6 +271,8 @@ spec:
                   required:
                     - fallback
                   type: object
+                optional:
+                  type: boolean
                 prometheusRef:
                   properties:
                     name:
@@ -830,6 +832,8 @@ spec:
                                 required:
                                   - fallback
                                 type: object
+                              optional:
+                                type: boolean
                               prometheusRef:
                                 properties:
                                   name:
@@ -1353,6 +1357,8 @@ spec:
                                           required:
                                             - fallback
                                           type: object
+                                        optional:
+                                          type: boolean
                                         prometheusRef:
                                           properties:
                                             name:
@@ -1876,6 +1882,8 @@ spec:
                                                     required:
                                                       - fallback
                                                     type: object
+                                                  optional:
+                                                    type: boolean
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -2399,6 +2407,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -2922,6 +2932,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -3477,6 +3489,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -4040,6 +4054,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -4563,6 +4579,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -5118,6 +5136,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -5689,6 +5709,8 @@ spec:
                                                     required:
                                                       - fallback
                                                     type: object
+                                                  optional:
+                                                    type: boolean
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -6212,6 +6234,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -6735,6 +6759,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -7290,6 +7316,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -7853,6 +7881,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -8376,6 +8406,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -8931,6 +8963,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -9510,6 +9544,8 @@ spec:
                                           required:
                                             - fallback
                                           type: object
+                                        optional:
+                                          type: boolean
                                         prometheusRef:
                                           properties:
                                             name:
@@ -10033,6 +10069,8 @@ spec:
                                                     required:
                                                       - fallback
                                                     type: object
+                                                  optional:
+                                                    type: boolean
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -10556,6 +10594,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -11079,6 +11119,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -11634,6 +11676,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -12197,6 +12241,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -12720,6 +12766,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -13275,6 +13323,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -13846,6 +13896,8 @@ spec:
                                                     required:
                                                       - fallback
                                                     type: object
+                                                  optional:
+                                                    type: boolean
                                                   prometheusRef:
                                                     properties:
                                                       name:
@@ -14369,6 +14421,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -14892,6 +14946,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -15447,6 +15503,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -16010,6 +16068,8 @@ spec:
                                                               required:
                                                                 - fallback
                                                               type: object
+                                                            optional:
+                                                              type: boolean
                                                             prometheusRef:
                                                               properties:
                                                                 name:
@@ -16536,6 +16596,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:
@@ -17101,6 +17163,8 @@ spec:
                                                                         required:
                                                                           - fallback
                                                                         type: object
+                                                                      optional:
+                                                                        type: boolean
                                                                       prometheusRef:
                                                                         properties:
                                                                           name:

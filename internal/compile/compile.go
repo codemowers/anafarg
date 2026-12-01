@@ -148,6 +148,12 @@ func (e *missingMetricError) Error() string {
 	return fmt.Sprintf("metric %s is not discovered in job %s", e.name, e.job)
 }
 
+// IsMissing reports whether err names a family that discovery did not find.
+func IsMissing(err error) bool {
+	var missing *missingMetricError
+	return errors.As(err, &missing)
+}
+
 type compiler struct {
 	req      *Request
 	plan     *Plan
