@@ -39,7 +39,7 @@ jobs:
 
   image:
     needs: checks
-    uses: codemowers/workflows/.github/workflows/oci-image.yaml@v2
+    uses: codemowers/workflows/.github/workflows/oci-image.yaml@v2.1.0
     permissions:
       contents: read
       packages: write
@@ -49,7 +49,7 @@ jobs:
 
   chart:
     needs: image
-    uses: codemowers/workflows/.github/workflows/helm-chart.yaml@v2
+    uses: codemowers/workflows/.github/workflows/helm-chart.yaml@v2.1.0
     permissions:
       contents: read
       packages: write
