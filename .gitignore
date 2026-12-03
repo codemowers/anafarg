@@ -4,8 +4,8 @@ __pycache__/
 .build/
 skaffold.env
 .dockerignore
-/scripts/demo/node_modules/
-/scripts/demo/out/
+# Local operator scripts, may name clusters.
+/scripts/
 # Local cluster deployment settings.
 chart/values.*.yaml
 AGENTS.local.md
