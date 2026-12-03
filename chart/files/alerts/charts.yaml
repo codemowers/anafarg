@@ -4,13 +4,17 @@ metadata:
   name: alerts-critical-states
 spec:
   title: Critical · Alert states
-  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
   prometheusRef:
     namespace: monitoring
     name: prometheus
   metric:
     job: "*"
     name: ALERTS
+  aggregate:
+    op: max
+    by:
+      - alertname
   match:
     severity: critical
   details:
@@ -34,13 +38,17 @@ metadata:
   name: alerts-critical-durations
 spec:
   title: Critical · Active durations
-  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
   prometheusRef:
     namespace: monitoring
     name: prometheus
   metric:
     job: "*"
     name: ALERTS_FOR_STATE
+  aggregate:
+    op: min
+    by:
+      - alertname
   match:
     severity: critical
   details:
@@ -59,13 +67,17 @@ metadata:
   name: alerts-warning-states
 spec:
   title: Warning · Alert states
-  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
   prometheusRef:
     namespace: monitoring
     name: prometheus
   metric:
     job: "*"
     name: ALERTS
+  aggregate:
+    op: max
+    by:
+      - alertname
   match:
     severity: warning
   details:
@@ -89,13 +101,17 @@ metadata:
   name: alerts-warning-durations
 spec:
   title: Warning · Active durations
-  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
   prometheusRef:
     namespace: monitoring
     name: prometheus
   metric:
     job: "*"
     name: ALERTS_FOR_STATE
+  aggregate:
+    op: min
+    by:
+      - alertname
   match:
     severity: warning
   details:
@@ -114,13 +130,17 @@ metadata:
   name: alerts-other-states
 spec:
   title: Other · Alert states
-  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
   prometheusRef:
     namespace: monitoring
     name: prometheus
   metric:
     job: "*"
     name: ALERTS
+  aggregate:
+    op: max
+    by:
+      - alertname
   match:
     severity:
       notIn:
@@ -147,13 +167,17 @@ metadata:
   name: alerts-other-durations
 spec:
   title: Other · Active durations
-  description: Select the title to group by alert name, search labels, or filter a namespace or resource.
+  description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
   prometheusRef:
     namespace: monitoring
     name: prometheus
   metric:
     job: "*"
     name: ALERTS_FOR_STATE
+  aggregate:
+    op: min
+    by:
+      - alertname
   match:
     severity:
       notIn:
@@ -168,3 +192,17 @@ spec:
     - node
     - pod
     - instance
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: alerts-active-durations
+spec:
+  title: Active durations
+  description: One row per alert instance, labelled with how long it has been active. Filter by alert name to inspect one alert.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  metric:
+    job: "*"
+    name: ALERTS_FOR_STATE

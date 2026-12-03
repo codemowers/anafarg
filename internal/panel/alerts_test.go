@@ -101,3 +101,18 @@ func TestAlertActiveBars(t *testing.T) {
 		t.Fatalf("bars must contain full durations, including before the visible range: %s", svg)
 	}
 }
+
+func TestAggregatedAlertFiringWinsPending(t *testing.T) {
+	spec, plan := alertPlan(t, "ALERTS")
+	spec.Aggregate = &v1alpha1.Aggregate{Op: "max", By: []string{"alertname"}}
+	f := Build(&Input{
+		Spec: spec, Plan: plan, Start: time.Unix(0, 0), End: time.Unix(60, 0), Step: time.Minute,
+		Results: [][]prom.Series{{
+			{Labels: prom.Labels{"alertname": "HighCPU", "alertstate": "pending"}, Points: []prom.Point{{T: 0, V: 1}}},
+			{Labels: prom.Labels{"alertname": "HighCPU", "alertstate": "firing"}, Points: []prom.Point{{T: 0, V: 1}}},
+		}},
+	})
+	if f.States == nil || len(f.States.Rows) != 1 || f.States.Rows[0].Current != "firing" {
+		t.Fatalf("expected firing, got %+v", f.States)
+	}
+}

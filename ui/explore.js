@@ -34,7 +34,7 @@ function state() {
   const q = new URLSearchParams(location.search);
   const vars = new Map();
   for (const [k, v] of q) if (k.startsWith("var-")) vars.set(k.slice(4), [...(vars.get(k.slice(4)) || []), v]);
-  return normalizeBreakdowns({ p: q.get("p") || "", namespace: q.get("namespace") || "", monitor: q.get("monitor") || "", job: q.get("job") || "", family: q.get("family") || "", q: q.get("q") || "",
+  return normalizeBreakdowns({ p: q.get("p") || "", namespace: q.get("namespace") || "", monitor: q.get("monitor") || "", job: q.get("job") || "", family: q.get("family") || "", q: q.get("q") || "", exact: q.get("exact") === "1",
     types: (q.get("type") || "").split(",").filter(Boolean), prefixes: (q.get("prefix") || "").split(",").filter(Boolean),
     render: q.get("render") || "", view: q.get("view") || "", quantile: q.get("quantile") || "", split: q.get("split") || "",
     agg: q.get("agg") || "", by: (q.get("by") || "").split(",").filter(Boolean), top: q.get("top") || "",
@@ -47,6 +47,7 @@ function push(s, replace = false) {
   if (s.namespace) q.set("namespace", s.namespace);
   if (s.monitor) q.set("monitor", s.monitor);
   if (s.q) q.set("q", s.q);
+  if (s.q && s.exact) q.set("exact", "1");
   if (s.types.length) q.set("type", s.types.join(","));
   if (s.prefixes.length) q.set("prefix", s.prefixes.join(","));
   if (s.job) q.set("job", s.job);
@@ -63,6 +64,13 @@ function push(s, replace = false) {
   for (const [k, vs] of s.vars) for (const v of vs) q.append("var-" + k, v);
   const url = "/explore" + (q.toString() ? "?" + q : "");
   if (replace) history.replaceState(null, "", url); else history.pushState(null, "", url);
+}
+
+// A raw series name matches its family, including histogram and summary
+// component series and counter samples.
+export function exactMetricName(family, query) {
+  const name = query.trim();
+  return name === family.name || ["_bucket", "_sum", "_count", "_total"].some((suffix) => name === family.name + suffix);
 }
 
 // Each search token must match within one field.
@@ -289,7 +297,7 @@ export class Explorer {
 
   render() {
     if (!this.catalog) return;
-    const routeKey = JSON.stringify([this.s.p, this.s.namespace, this.s.monitor, this.s.job, this.s.family, this.s.q, this.s.types, this.s.prefixes]);
+    const routeKey = JSON.stringify([this.s.p, this.s.namespace, this.s.monitor, this.s.job, this.s.family, this.s.q, this.s.exact, this.s.types, this.s.prefixes]);
     const scroll = this.routeKey === routeKey ? this.root.querySelector(".x-main")?.scrollTop || 0 : 0;
     this.routeKey = routeKey;
     const focusedSearch = this.root.querySelector(".x-search") === document.activeElement;
@@ -317,7 +325,9 @@ export class Explorer {
       ...namespaces.map((namespace) => el("option", { value: namespace, text: namespace })),
       jobs.some((j) => !j.monitors?.length) ? el("option", { value: "-", text: "Unattributed" }) : null);
     namespaceSelect.value = this.s.namespace;
-    const side = el("aside", { class: "x-side" }, promSelect, namespaceSelect, search,
+    const exact = el("label", { class: "x-exact" }, el("input", { type: "checkbox", checked: this.s.exact,
+      onchange: (e) => this.set({ exact: e.target.checked, job: "", family: "", vars: this.s.vars }, true) }), "Exact metric name");
+    const side = el("aside", { class: "x-side" }, promSelect, namespaceSelect, search, exact,
       el("button", { text: "Refresh discovery", onclick: async (e) => {
         const button = e.currentTarget; button.disabled = true;
         try { await this.loadCatalog(true); this.render(); } catch (err) { button.textContent = err.message; button.disabled = false; }
@@ -369,7 +379,7 @@ export class Explorer {
   searchMatches() {
     const jobs = new Set(this.sourceJobs().map((j) => j.name));
     return this.families.filter((f) => jobs.has(f.job) && (!this.s.types.length || this.s.types.includes(f.type)) && (!this.s.prefixes.length || this.s.prefixes.includes(metricPrefix(f))))
-      .map((f) => [metricSearchScore(f, this.s.q), f]).filter(([rank]) => Number.isFinite(rank))
+      .map((f) => [this.s.exact && this.s.q.trim() ? (exactMetricName(f, this.s.q) ? 0 : Infinity) : metricSearchScore(f, this.s.q), f]).filter(([rank]) => Number.isFinite(rank))
       .sort((a, b) => a[0] - b[0] || a[1].name.localeCompare(b[1].name) || a[1].job.localeCompare(b[1].job)).map(([, f]) => f);
   }
 
@@ -584,21 +594,8 @@ export class Explorer {
     const view = new PanelView({ client: this.client, path: `/api/v1/prometheus/${this.s.p}/explore`, height, title: "",
       params: () => [...params, ...(typeof extra === "function" ? extra() : extra)], onAuth: this.onAuth, onData,
       onSelect: (start, end) => this.selectTime(start, end) });
-    view.io = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        view.visible = entry.isIntersecting;
-        if (entry.isIntersecting && !view.loaded) { view.loaded = true; view.load(); }
-      }
-    }, { rootMargin: "300px" });
-    view.io.observe(view.root);
-    let pending;
-    view.ro = new ResizeObserver(() => {
-      clearTimeout(pending);
-      pending = setTimeout(() => { if (view.visible && view.width && Math.abs(view.root.clientWidth - view.width) > 24) view.load(); }, 200);
-    });
-    view.ro.observe(view.root);
     this.views.push(view);
-    return view.root;
+    return view.autoload();
   }
 
   jobView() {

@@ -2,6 +2,7 @@
 // and public/unlisted display pages. Rendering lives in embed.js.
 import { Client, DashboardView, PanelView, PANEL_CSS, markerControl, timezoneControl, selectFrame, sortLabelValues } from "./embed.js";
 import { renderBreadcrumbs } from "./navigation.js";
+import { mountAlertList, mountAlertPage } from "./alerts.js";
 
 const main = document.getElementById("main");
 const sessionBox = document.getElementById("session");
@@ -75,6 +76,9 @@ function stateToURL(state) {
   if (state.range) q.set("range", state.range);
   if (state.end) q.set("end", state.end);
   for (const [k, vs] of state.vars) for (const v of vs) q.append("var-" + k, v);
+  // The alert list below the Alerts dashboard keeps its own filters.
+  const current = new URLSearchParams(location.search);
+  for (const k of ["q", "state", "problems"]) if (current.has(k)) q.set(k, current.get(k));
   const s = q.toString();
   history.replaceState(null, "", location.pathname + (s ? "?" + s : ""));
 }
@@ -103,6 +107,21 @@ function dashboard(base, title) {
   }
   const panel = new URLSearchParams(location.search).get("panel");
   if (panel) return chartDetail(base + "/panels/" + encodeURIComponent(panel), title, true);
+  if (base === "/api/v1/dashboards/alerts") {
+    const alert = new URLSearchParams(location.search).get("alert");
+    if (alert) {
+      const page = el("div", { class: "page explorer-page" });
+      main.replaceChildren(page);
+      mountAlertPage(page, client, base, alert, {
+        timeHost: document.getElementById("time-window"),
+        onName: (name) => {
+          renderBreadcrumbs("dashboards", [{ label: "Alerts", href: "/dashboards/alerts" }, { label: name }]);
+          document.title = name + " · Anafarg";
+        },
+      });
+      return;
+    }
+  }
   renderBreadcrumbs("dashboards", [{ label: title }]);
   const view = new DashboardView({
     client, base, state: stateFromURL(),
@@ -112,6 +131,11 @@ function dashboard(base, title) {
     onAuth: login,
   });
   main.replaceChildren(el("div", { class: "page" }, view.root));
+  if (base === "/api/v1/dashboards/alerts") {
+    const host = el("section", { class: "alert-inventory" });
+    view.root.after(host);
+    mountAlertList(host, client, base);
+  }
   view.load().then(() => {
     if (view.meta) {
       document.title = view.meta.title + " · Anafarg";

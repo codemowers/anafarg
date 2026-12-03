@@ -23,7 +23,7 @@ import (
 // aggregation, while preserving its matches, where filters and viewer scope.
 func (s *Server) sourceBreakdowns(ctx context.Context, v Viewer, spec *v1alpha1.ChartSpec, ref v1alpha1.ObjectRef, p evalParams) ([]splitLabel, map[string][]string, error) {
 	families := spec.Families()
-	if len(families) == 0 || families[0].Job == "*" {
+	if len(families) == 0 {
 		return nil, nil, nil
 	}
 	family := families[0]
@@ -48,11 +48,21 @@ func (s *Server) sourceBreakdowns(ctx context.Context, v Viewer, spec *v1alpha1.
 		return nil, nil, err
 	}
 	req := &compile.Request{Spec: primary, Catalog: cat, Scope: v.Scope, Vars: p.Vars, Step: StepFor(p.Range, p.Width), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, src, job, metric) }}
-	selector, err := compile.Selector(req, family.Job, family.Name)
-	if err != nil {
-		return nil, nil, err
+	// An all-jobs source, such as ALERTS, discovers labels across every job
+	// that has the family.
+	refs := cat.FamilyRefs(family.Job, family.Name)
+	if len(refs) == 0 {
+		return nil, nil, nil
 	}
-	names, err := src.Client.LabelNames(ctx, []string{selector}, p.Now.Add(-p.Range), p.Now)
+	var selectors []string
+	for _, ref := range refs {
+		selector, err := compile.Selector(req, ref.Job, ref.Name)
+		if err != nil {
+			return nil, nil, err
+		}
+		selectors = append(selectors, selector)
+	}
+	names, err := src.Client.LabelNames(ctx, selectors, p.Now.Add(-p.Range), p.Now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -75,7 +85,7 @@ func (s *Server) sourceBreakdowns(ctx context.Context, v Viewer, spec *v1alpha1.
 	if len(keys) == 0 {
 		return nil, nil, nil
 	}
-	f, _ := cat.Family(family.Job, family.Name)
+	f, _ := cat.Family(refs[0].Job, refs[0].Name)
 	if f != nil && f.Kind == catalog.KindHeatmap {
 		primary.Aggregate = &v1alpha1.Aggregate{Op: "sum", By: keys}
 	}

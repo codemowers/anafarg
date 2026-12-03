@@ -168,6 +168,16 @@ func buildStates(in *Input, f *frame.Frame) {
 					states[j] = a[0]
 				default:
 					states[j] = "conflict"
+					// Aggregated alerts can legitimately have pending and firing
+					// instances at once. The overview shows the strongest state.
+					if fam != nil && fam.Name == "ALERTS" && in.Spec.Aggregate != nil {
+						for _, state := range a {
+							if state == "firing" {
+								states[j] = "firing"
+								break
+							}
+						}
+					}
 				}
 				defs[states[j]] = stateColor(states[j])
 			}

@@ -88,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 		writeSource(w, v1alpha1.KindClusterDashboard, a.d.Name, a.d.Spec)
 	}))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/variables/{label}", s.authenticated(s.variables))
+	mux.HandleFunc("GET /api/v1/dashboards/{name}/alerts", s.authenticated(s.alertRules))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/panels/{id}", s.authenticated(s.panel))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/panels/{id}/{file}", s.authenticated(s.panelFile))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/{file}", s.authenticated(s.dashboardFile))

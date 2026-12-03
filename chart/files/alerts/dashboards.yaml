@@ -4,7 +4,7 @@ metadata:
   name: alerts
 spec:
   title: Alerts
-  description: Critical alerts first, followed by warnings and other severities. State timelines and active-duration bars share a time axis. Open a chart to group by alert name or drill into affected resources.
+  description: State timelines grouped by alert name, critical first, with earliest active durations. Below, inspect every loaded alert including inactive rules, input warnings and active durations per instance.
   prometheusRef:
     namespace: monitoring
     name: prometheus

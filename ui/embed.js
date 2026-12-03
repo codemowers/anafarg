@@ -410,6 +410,25 @@ export class PanelView {
     this.drawMarkers();
   }
 
+  // Load once near the viewport and redraw when the width changes: the SVG is
+  // drawn for one width, so stretching it would rescale its text.
+  autoload() {
+    this.io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        this.visible = entry.isIntersecting;
+        if (entry.isIntersecting && !this.loaded) { this.loaded = true; this.load(); }
+      }
+    }, { rootMargin: "300px" });
+    this.io.observe(this.root);
+    let pending;
+    this.ro = new ResizeObserver(() => {
+      clearTimeout(pending);
+      pending = setTimeout(() => { if (this.visible && this.width && Math.abs(this.root.clientWidth - this.width) > 24) this.load(); }, 200);
+    });
+    this.ro.observe(this.root);
+    return this.root;
+  }
+
   destroy() {
     removeEventListener("anafarg-timezone", this.onTimezone);
     this.unsubscribeMarkers?.();

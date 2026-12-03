@@ -121,3 +121,59 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 		})
 	}
 }
+
+// Rule-generated families such as ALERTS_FOR_STATE have no job label and are
+// charted from all jobs; their source labels must still be offered.
+func TestDetailBreakdownsForAllJobSources(t *testing.T) {
+	s, _ := newTestServer(t)
+	now := time.Now().Truncate(time.Minute)
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		q := r.Form.Get("query")
+		reply := func(data any) { _ = json.NewEncoder(w).Encode(map[string]any{"status": "success", "data": data}) }
+		switch r.URL.Path {
+		case "/api/v1/status/config":
+			reply(map[string]string{"yaml": "global: {}"})
+		case "/api/v1/targets":
+			reply(map[string]any{"activeTargets": []any{}})
+		case "/api/v1/metadata":
+			reply(map[string]any{})
+		case "/api/v1/labels":
+			if len(r.Form["match[]"]) == 0 || !strings.Contains(r.Form["match[]"][0], "ALERTS_FOR_STATE") {
+				t.Error("label discovery skipped the all-job source", r.Form["match[]"])
+			}
+			reply([]string{"__name__", "alertname", "instance", "severity"})
+		case "/api/v1/query":
+			if strings.Contains(q, "count_over_time") {
+				if !strings.Contains(q, `alertname="BlackboxProbeFailed"`) {
+					t.Error("label values lost the alert filter", q)
+				}
+				reply(map[string]any{"resultType": "vector", "result": []any{
+					map[string]any{"metric": map[string]string{"alertname": "BlackboxProbeFailed", "instance": "a", "severity": "critical"}, "value": []any{now.Unix(), "1"}},
+					map[string]any{"metric": map[string]string{"alertname": "BlackboxProbeFailed", "instance": "b", "severity": "critical"}, "value": []any{now.Unix(), "1"}},
+				}})
+			} else {
+				reply(map[string]any{"resultType": "vector", "result": []any{map[string]any{"metric": map[string]string{"__name__": "ALERTS_FOR_STATE"}, "value": []any{now.Unix(), "1"}}}})
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer backend.Close()
+	s.Registry = &catalog.Registry{Resolver: catalog.StaticResolver{s.DefaultPrometheus.String(): backend.URL}, Timeout: time.Second}
+	spec := &v1alpha1.ChartSpec{Title: "Test", Metric: &v1alpha1.FamilyRef{Job: "*", Name: "ALERTS_FOR_STATE"}}
+	p := evalParams{Now: now, Range: time.Hour, Width: 800, Vars: map[string][]string{"alertname": {"BlackboxProbeFailed"}}}
+	labels, choices, err := s.sourceBreakdowns(context.Background(), Viewer{Scope: compile.Scope{All: true}}, spec, *s.DefaultPrometheus, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, label := range labels {
+		if label.Name == "instance" && label.Count == 2 {
+			found = true
+		}
+	}
+	if !found || strings.Join(choices["instance"], ",") != "a,b" {
+		t.Fatalf("all-job source labels missing: %+v %v", labels, choices)
+	}
+}

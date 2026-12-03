@@ -51,6 +51,9 @@ func TestAlertsDashboard(t *testing.T) {
 		if plan.Age || !strings.Contains(plan.Queries[0].Expr, `job=""`) || !tenantScoped(pn.Spec, cat) {
 			t.Fatalf("panel %s must render scoped state or timestamp intervals across all jobs", id)
 		}
+		if pn.Spec.Aggregate == nil || len(pn.Spec.Aggregate.By) != 1 || pn.Spec.Aggregate.By[0] != "alertname" {
+			t.Fatalf("panel %s must aggregate by alert name", id)
+		}
 		if pn.Spec.Details == nil || len(pn.Spec.Details.SplitBy) != 1 || pn.Spec.Details.SplitBy[0] != "alertname" {
 			t.Fatalf("panel %s must offer drill-down by alert name", id)
 		}

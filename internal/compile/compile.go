@@ -604,7 +604,7 @@ func Compile(req *Request) (*Plan, error) {
 		if f.Kind == catalog.KindInfo && spec.Render != "" && spec.Render != "auto" && spec.Render != "table" {
 			return nil, errf("info metrics render as tables")
 		}
-		if (f.Runtime || f.Activity) && spec.Aggregate != nil && !p.Age && spec.View != "latest" {
+		if (f.Runtime || f.Activity) && spec.Aggregate != nil && !p.Age && spec.View != "latest" && !(f.Activity && (spec.Aggregate.Op == "min" || spec.Aggregate.Op == "max")) {
 			return nil, errf("aggregate timestamp ages using render: line or area, not timestamp intervals")
 		}
 		if spec.Render == "runtime" && !f.Timestamp {
