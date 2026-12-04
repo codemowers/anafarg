@@ -115,6 +115,22 @@ func (s *Server) exploreChart(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	name := q.Get("family")
 	spec := &v1alpha1.ChartSpec{Metric: &v1alpha1.FamilyRef{Job: t.job.Name, Name: name}, View: q.Get("view"), Render: q.Get("render")}
+	if spec.Render == "duration" {
+		raw := q.Get("duration-values")
+		if raw == "" {
+			raw = "1"
+		}
+		spec.Duration = &v1alpha1.Duration{}
+		for _, text := range strings.Split(raw, ",") {
+			text = strings.TrimSpace(text)
+			value, err := strconv.ParseFloat(text, 64)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, frame.ErrConfig, "invalid duration value")
+				return
+			}
+			spec.Duration.Values = append(spec.Duration.Values, v1alpha1.DurationValue{Value: value, Label: text})
+		}
+	}
 	if raw := q.Get("quantile"); raw != "" {
 		value, err := strconv.ParseFloat(raw, 64)
 		if err != nil {

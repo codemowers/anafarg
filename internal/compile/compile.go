@@ -598,6 +598,9 @@ func Compile(req *Request) (*Plan, error) {
 		if spec.Render == "heatmap" && (f.Kind != catalog.KindHeatmap || spec.View == "mean" || spec.View == "quantile") {
 			return nil, errf("heatmap rendering requires histogram buckets")
 		}
+		if spec.Render == "duration" && (kind != catalog.KindLine || f.Timestamp) {
+			return nil, errf("duration rendering requires an ordinary gauge")
+		}
 		if spec.Render == "state" && kind != catalog.KindState {
 			return nil, errf("state rendering requires a state decoder")
 		}

@@ -110,6 +110,8 @@ func Build(in *Input) *frame.Frame {
 	switch {
 	case p.Kind == compile.KindMeters:
 		buildMeters(in, f)
+	case in.Spec.Render == "duration":
+		buildDurations(in, f)
 	case p.Instant:
 		buildTable(in, f)
 	case p.Kind == catalog.KindHeatmap:

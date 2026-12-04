@@ -159,7 +159,20 @@ type Snapshot struct {
 	By []string `json:"by"`
 }
 
+// Duration maps exact gauge values to labeled intervals. Unmapped and missing
+// samples leave gaps; interval lengths describe the observed query window.
+type Duration struct {
+	Values []DurationValue `json:"values"`
+}
+
+type DurationValue struct {
+	Value float64 `json:"value"`
+	Label string  `json:"label"`
+	Color string  `json:"color,omitempty"`
+}
+
 type ChartSpec struct {
+	Duration          *Duration            `json:"duration,omitempty"`
 	Details           *presentation.Detail `json:"details,omitempty"`
 	ReferenceRevealAt *float64             `json:"referenceRevealAt,omitempty"`
 	ReferenceView     string               `json:"referenceView,omitempty"`
@@ -504,6 +517,28 @@ func (c *ChartSpec) Validate() error {
 	}
 	if c.Render == "gauge" && len(c.Meters) == 0 {
 		return fmt.Errorf("gauge rendering requires meters with usage and capacity")
+	}
+	if (c.Render == "duration") != (c.Duration != nil) {
+		return fmt.Errorf("duration settings require render: duration, and duration rendering requires value mappings")
+	}
+	if c.Duration != nil {
+		if c.Metric == nil || c.View != "" || len(c.Duration.Values) == 0 {
+			return fmt.Errorf("duration rendering requires one metric, value mappings and no view transformation")
+		}
+		seen := map[float64]bool{}
+		labels := map[string]bool{}
+		for _, v := range c.Duration.Values {
+			if math.IsNaN(v.Value) || math.IsInf(v.Value, 0) || v.Label == "" || seen[v.Value] || labels[v.Label] {
+				return fmt.Errorf("duration values must be finite and have distinct values and nonempty distinct labels")
+			}
+			if v.Color != "" {
+				_, err := hex.DecodeString(strings.TrimPrefix(v.Color, "#"))
+				if len(v.Color) != 7 || !strings.HasPrefix(v.Color, "#") || err != nil {
+					return fmt.Errorf("duration colors must be #rrggbb")
+				}
+			}
+			seen[v.Value], labels[v.Label] = true, true
+		}
 	}
 	if c.View == "quantile" && (c.Quantile == nil || math.IsNaN(*c.Quantile) || math.IsInf(*c.Quantile, 0) || *c.Quantile < 0 || *c.Quantile > 1) {
 		return fmt.Errorf("quantile view requires quantile within 0–1")

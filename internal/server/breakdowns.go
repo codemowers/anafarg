@@ -68,7 +68,7 @@ func (s *Server) sourceBreakdowns(ctx context.Context, v Viewer, spec *v1alpha1.
 	}
 	var keys []string
 	for _, name := range names {
-		if labelNameRe.MatchString(name) && !labelpolicy.Transport(name) && name != "le" && name != "id" && name != "uid" && name != "image_id" {
+		if labelNameRe.MatchString(name) && (name == "job" || !labelpolicy.Transport(name)) && name != "le" && name != "id" && name != "uid" && name != "image_id" {
 			keys = append(keys, name)
 		}
 	}
@@ -162,6 +162,7 @@ func stackBySpec(original *v1alpha1.ChartSpec, label string) *v1alpha1.ChartSpec
 	}
 	spec.Stack = true
 	spec.Render = "area"
+	spec.Duration = nil
 	spec.Legend = []string{label}
 	spec.ColorBy = []string{label}
 	return &spec

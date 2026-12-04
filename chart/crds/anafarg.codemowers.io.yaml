@@ -137,6 +137,25 @@ spec:
                   required:
                     - splitBy
                   type: object
+                duration:
+                  properties:
+                    values:
+                      items:
+                        properties:
+                          color:
+                            type: string
+                          label:
+                            type: string
+                          value:
+                            type: number
+                        required:
+                          - value
+                          - label
+                        type: object
+                      type: array
+                  required:
+                    - values
+                  type: object
                 enrich:
                   properties:
                     info:
@@ -286,6 +305,7 @@ spec:
                     - heatmap
                     - runtime
                     - gauge
+                    - duration
                   type: string
                 series:
                   items:
@@ -675,6 +695,25 @@ spec:
                                 required:
                                   - splitBy
                                 type: object
+                              duration:
+                                properties:
+                                  values:
+                                    items:
+                                      properties:
+                                        color:
+                                          type: string
+                                        label:
+                                          type: string
+                                        value:
+                                          type: number
+                                      required:
+                                        - value
+                                        - label
+                                      type: object
+                                    type: array
+                                required:
+                                  - values
+                                type: object
                               enrich:
                                 properties:
                                   info:
@@ -821,6 +860,7 @@ spec:
                                   - heatmap
                                   - runtime
                                   - gauge
+                                  - duration
                                 type: string
                               series:
                                 items:
@@ -1176,6 +1216,25 @@ spec:
                                           required:
                                             - splitBy
                                           type: object
+                                        duration:
+                                          properties:
+                                            values:
+                                              items:
+                                                properties:
+                                                  color:
+                                                    type: string
+                                                  label:
+                                                    type: string
+                                                  value:
+                                                    type: number
+                                                required:
+                                                  - value
+                                                  - label
+                                                type: object
+                                              type: array
+                                          required:
+                                            - values
+                                          type: object
                                         enrich:
                                           properties:
                                             info:
@@ -1322,6 +1381,7 @@ spec:
                                             - heatmap
                                             - runtime
                                             - gauge
+                                            - duration
                                           type: string
                                         series:
                                           items:
@@ -1677,6 +1737,25 @@ spec:
                                                     required:
                                                       - splitBy
                                                     type: object
+                                                  duration:
+                                                    properties:
+                                                      values:
+                                                        items:
+                                                          properties:
+                                                            color:
+                                                              type: string
+                                                            label:
+                                                              type: string
+                                                            value:
+                                                              type: number
+                                                          required:
+                                                            - value
+                                                            - label
+                                                          type: object
+                                                        type: array
+                                                    required:
+                                                      - values
+                                                    type: object
                                                   enrich:
                                                     properties:
                                                       info:
@@ -1823,6 +1902,7 @@ spec:
                                                       - heatmap
                                                       - runtime
                                                       - gauge
+                                                      - duration
                                                     type: string
                                                   series:
                                                     items:
@@ -2178,6 +2258,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -2324,6 +2423,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -2679,6 +2779,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -2825,6 +2944,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -3212,6 +3332,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -3358,6 +3497,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -3753,6 +3893,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -3899,6 +4058,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -4254,6 +4414,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -4400,6 +4579,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -4787,6 +4967,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -4933,6 +5132,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -5336,6 +5536,25 @@ spec:
                                                     required:
                                                       - splitBy
                                                     type: object
+                                                  duration:
+                                                    properties:
+                                                      values:
+                                                        items:
+                                                          properties:
+                                                            color:
+                                                              type: string
+                                                            label:
+                                                              type: string
+                                                            value:
+                                                              type: number
+                                                          required:
+                                                            - value
+                                                            - label
+                                                          type: object
+                                                        type: array
+                                                    required:
+                                                      - values
+                                                    type: object
                                                   enrich:
                                                     properties:
                                                       info:
@@ -5482,6 +5701,7 @@ spec:
                                                       - heatmap
                                                       - runtime
                                                       - gauge
+                                                      - duration
                                                     type: string
                                                   series:
                                                     items:
@@ -5837,6 +6057,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -5983,6 +6222,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -6338,6 +6578,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -6484,6 +6743,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -6871,6 +7131,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -7017,6 +7296,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -7412,6 +7692,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -7558,6 +7857,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -7913,6 +8213,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -8059,6 +8378,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -8446,6 +8766,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -8592,6 +8931,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -9003,6 +9343,25 @@ spec:
                                           required:
                                             - splitBy
                                           type: object
+                                        duration:
+                                          properties:
+                                            values:
+                                              items:
+                                                properties:
+                                                  color:
+                                                    type: string
+                                                  label:
+                                                    type: string
+                                                  value:
+                                                    type: number
+                                                required:
+                                                  - value
+                                                  - label
+                                                type: object
+                                              type: array
+                                          required:
+                                            - values
+                                          type: object
                                         enrich:
                                           properties:
                                             info:
@@ -9149,6 +9508,7 @@ spec:
                                             - heatmap
                                             - runtime
                                             - gauge
+                                            - duration
                                           type: string
                                         series:
                                           items:
@@ -9504,6 +9864,25 @@ spec:
                                                     required:
                                                       - splitBy
                                                     type: object
+                                                  duration:
+                                                    properties:
+                                                      values:
+                                                        items:
+                                                          properties:
+                                                            color:
+                                                              type: string
+                                                            label:
+                                                              type: string
+                                                            value:
+                                                              type: number
+                                                          required:
+                                                            - value
+                                                            - label
+                                                          type: object
+                                                        type: array
+                                                    required:
+                                                      - values
+                                                    type: object
                                                   enrich:
                                                     properties:
                                                       info:
@@ -9650,6 +10029,7 @@ spec:
                                                       - heatmap
                                                       - runtime
                                                       - gauge
+                                                      - duration
                                                     type: string
                                                   series:
                                                     items:
@@ -10005,6 +10385,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -10151,6 +10550,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -10506,6 +10906,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -10652,6 +11071,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -11039,6 +11459,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -11185,6 +11624,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -11580,6 +12020,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -11726,6 +12185,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -12081,6 +12541,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -12227,6 +12706,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -12614,6 +13094,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -12760,6 +13259,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -13163,6 +13663,25 @@ spec:
                                                     required:
                                                       - splitBy
                                                     type: object
+                                                  duration:
+                                                    properties:
+                                                      values:
+                                                        items:
+                                                          properties:
+                                                            color:
+                                                              type: string
+                                                            label:
+                                                              type: string
+                                                            value:
+                                                              type: number
+                                                          required:
+                                                            - value
+                                                            - label
+                                                          type: object
+                                                        type: array
+                                                    required:
+                                                      - values
+                                                    type: object
                                                   enrich:
                                                     properties:
                                                       info:
@@ -13309,6 +13828,7 @@ spec:
                                                       - heatmap
                                                       - runtime
                                                       - gauge
+                                                      - duration
                                                     type: string
                                                   series:
                                                     items:
@@ -13664,6 +14184,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -13810,6 +14349,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -14165,6 +14705,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -14311,6 +14870,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -14698,6 +15258,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -14844,6 +15423,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -15239,6 +15819,25 @@ spec:
                                                               required:
                                                                 - splitBy
                                                               type: object
+                                                            duration:
+                                                              properties:
+                                                                values:
+                                                                  items:
+                                                                    properties:
+                                                                      color:
+                                                                        type: string
+                                                                      label:
+                                                                        type: string
+                                                                      value:
+                                                                        type: number
+                                                                    required:
+                                                                      - value
+                                                                      - label
+                                                                    type: object
+                                                                  type: array
+                                                              required:
+                                                                - values
+                                                              type: object
                                                             enrich:
                                                               properties:
                                                                 info:
@@ -15385,6 +15984,7 @@ spec:
                                                                 - heatmap
                                                                 - runtime
                                                                 - gauge
+                                                                - duration
                                                               type: string
                                                             series:
                                                               items:
@@ -15743,6 +16343,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -15889,6 +16508,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -16282,6 +16902,25 @@ spec:
                                                                         required:
                                                                           - splitBy
                                                                         type: object
+                                                                      duration:
+                                                                        properties:
+                                                                          values:
+                                                                            items:
+                                                                              properties:
+                                                                                color:
+                                                                                  type: string
+                                                                                label:
+                                                                                  type: string
+                                                                                value:
+                                                                                  type: number
+                                                                              required:
+                                                                                - value
+                                                                                - label
+                                                                              type: object
+                                                                            type: array
+                                                                        required:
+                                                                          - values
+                                                                        type: object
                                                                       enrich:
                                                                         properties:
                                                                           info:
@@ -16432,6 +17071,7 @@ spec:
                                                                           - heatmap
                                                                           - runtime
                                                                           - gauge
+                                                                          - duration
                                                                         type: string
                                                                       series:
                                                                         items:

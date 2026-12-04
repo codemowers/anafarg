@@ -47,8 +47,8 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 							t.Error("source labels lost scope", q)
 						}
 						reply(map[string]any{"resultType": "vector", "result": []any{
-							map[string]any{"metric": map[string]string{"namespace": "team-a", "pod": "a", "container": "app"}, "value": []any{now.Unix(), "1"}},
-							map[string]any{"metric": map[string]string{"namespace": "team-a", "pod": "b", "container": "app"}, "value": []any{now.Unix(), "1"}},
+							map[string]any{"metric": map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "a", "container": "app"}, "value": []any{now.Unix(), "1"}},
+							map[string]any{"metric": map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "b", "container": "app"}, "value": []any{now.Unix(), "1"}},
 						}})
 					} else {
 						reply(map[string]any{"resultType": "vector", "result": []any{map[string]any{"metric": map[string]string{"job": "kubelet", "__name__": inventory}, "value": []any{now.Unix(), "1"}}}})
@@ -63,13 +63,15 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 					var rows []any
 					switch {
 					case strings.HasPrefix(q, "group by ("):
-						rows = []any{row(map[string]string{"namespace": "team-a", "pod": "a", "container": "app"}, "1"), row(map[string]string{"namespace": "team-a", "pod": "b", "container": "app"}, "1")}
+						rows = []any{row(map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "a", "container": "app"}, "1"), row(map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "b", "container": "app"}, "1")}
 					case histogram:
 						value, twice := "1", "2"
 						if strings.Contains(q, `pod="b"`) {
 							value, twice = "2", "4"
 						}
 						rows = []any{row(map[string]string{"le": "0.1"}, value), row(map[string]string{"le": "+Inf"}, twice)}
+					case strings.Contains(q, "sum by (job)"):
+						rows = []any{row(map[string]string{"job": "kubelet"}, "3")}
 					case strings.Contains(q, "sum by (pod)"):
 						rows = []any{row(map[string]string{"pod": "a"}, "1"), row(map[string]string{"pod": "b"}, "2")}
 					default:
@@ -114,8 +116,8 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 				}
 				request = httptest.NewRequest(http.MethodGet, "/?split=none&stack-by=job", nil)
 				result = s.chartDetailResult(request, viewer, spec, *s.DefaultPrometheus, panel.Style{}, p, fr, 800, 300, "test")
-				if result.Frame.Error == nil {
-					t.Fatal("reserved stack label accepted")
+				if result.Frame.Error != nil || !result.Frame.Stack || result.Details.StackBy != "job" || len(result.Frame.Lines) != 1 {
+					t.Fatalf("job stack lost series: %+v", result)
 				}
 			}
 		})

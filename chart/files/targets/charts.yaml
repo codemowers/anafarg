@@ -1,0 +1,142 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: targets-availability
+spec:
+  title: Targets responding by job
+  top:
+    count: 100
+    at: end
+  description: Fraction of discovered targets whose most recent scrape succeeded. Missing or removed targets are gaps, not successful scrapes.
+  metric:
+    job: "*"
+    name: up
+  aggregate:
+    op: avg
+    by:
+      - job
+  unit: ratio
+  min: 0
+  max: 1
+  smooth: false
+  legend:
+    - job
+  details:
+    splitBy:
+      - instance
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: targets-count
+spec:
+  title: Responding and discovered targets
+  description: Successful scrapes compared with all targets that still publish an up sample. A removed target is not included in the discovered count.
+  smooth: false
+  min: 0
+  series:
+    - job: "*"
+      name: up
+      legend: Responding
+      color: "#2fb990"
+      aggregate:
+        op: sum
+    - job: "*"
+      name: up
+      legend: Discovered
+      color: "#38bdf8"
+      aggregate:
+        op: count
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: targets-up
+spec:
+  title: Target up/down durations
+  render: duration
+  duration:
+    values:
+      - value: 1
+        label: Up
+        color: "#2fb990"
+      - value: 0
+        label: Down
+        color: "#e5484d"
+  stateOrder:
+    - Down
+    - Up
+  description: Green intervals are successful scrapes (up=1); red intervals are failed scrapes (up=0). Labels show observed duration within the window; gaps mean no sample.
+  metric:
+    job: "*"
+    name: up
+  aggregate:
+    op: min
+    by:
+      - job
+      - instance
+      - namespace
+      - node
+      - pod
+      - endpoint
+  min: 0
+  max: 1
+  smooth: false
+  legend:
+    - job
+    - instance
+    - namespace
+    - node
+    - pod
+  details:
+    splitBy: []
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: targets-scrape-duration
+spec:
+  title: Slowest scrape by job
+  top:
+    count: 100
+    at: end
+  description: Maximum scrape duration among targets in each job. Open the chart to split by instance.
+  metric:
+    job: "*"
+    name: scrape_duration_seconds
+  aggregate:
+    op: max
+    by:
+      - job
+  min: 0
+  smooth: false
+  legend:
+    - job
+  details:
+    splitBy:
+      - instance
+---
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterChart
+metadata:
+  name: targets-scrape-samples
+spec:
+  title: Samples scraped by job
+  top:
+    count: 100
+    at: end
+  description: Samples exposed by each job per scrape, before metric relabeling. Failed scrapes may return zero samples.
+  metric:
+    job: "*"
+    name: scrape_samples_scraped
+  aggregate:
+    op: sum
+    by:
+      - job
+  min: 0
+  smooth: false
+  legend:
+    - job
+  details:
+    splitBy:
+      - instance

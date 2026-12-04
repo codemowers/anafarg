@@ -36,7 +36,7 @@ function state() {
   for (const [k, v] of q) if (k.startsWith("var-")) vars.set(k.slice(4), [...(vars.get(k.slice(4)) || []), v]);
   return normalizeBreakdowns({ p: q.get("p") || "", namespace: q.get("namespace") || "", monitor: q.get("monitor") || "", job: q.get("job") || "", family: q.get("family") || "", q: q.get("q") || "", exact: q.get("exact") === "1",
     types: (q.get("type") || "").split(",").filter(Boolean), prefixes: (q.get("prefix") || "").split(",").filter(Boolean),
-    render: q.get("render") || "", view: q.get("view") || "", quantile: q.get("quantile") || "", split: q.get("split") || "",
+    render: q.get("render") || "", durationValues: q.get("duration-values") || "1", view: q.get("view") || "", quantile: q.get("quantile") || "", split: q.get("split") || "",
     agg: q.get("agg") || "", by: (q.get("by") || "").split(",").filter(Boolean), top: q.get("top") || "",
     range: q.get("range") || "1h", end: q.get("end") || "", vars });
 }
@@ -53,6 +53,7 @@ function push(s, replace = false) {
   if (s.job) q.set("job", s.job);
   if (s.family) q.set("family", s.family);
   if (s.render) q.set("render", s.render);
+  if (s.render === "duration") q.set("duration-values", s.durationValues || "1");
   if (s.view) q.set("view", s.view);
   if (s.split) q.set("split", s.split);
   if (s.view === "quantile" && s.quantile) q.set("quantile", s.quantile);
@@ -152,6 +153,7 @@ export function chartYAML(s, family) {
   if (s.agg) spec.aggregate = s.by.length ? { op: s.agg, by: s.by } : { op: s.agg };
   if (s.top) spec.top = { count: Number(s.top), at: "end" };
   if (s.render && s.render !== "auto") spec.render = s.render;
+  if (s.render === "duration") spec.duration = { values: (s.durationValues || "1").split(",").map(v => ({ value: Number(v.trim()), label: v.trim() })) };
   if (s.view) spec.view = s.view;
   if (s.view === "quantile") spec.quantile = Number(s.quantile);
   const chart = {
@@ -402,6 +404,7 @@ export class Explorer {
     if (s.top) out.push(["top", s.top]);
     if (s.split) out.push(["split", s.split]);
     if (s.render && s.render !== "auto") out.push(["render", s.render]);
+    if (s.render === "duration") out.push(["duration-values", s.durationValues || "1"]);
     if (s.view) out.push(["view", s.view]);
     if (s.view === "quantile" && s.quantile) out.push(["quantile", s.quantile]);
     return out;
@@ -414,14 +417,15 @@ export class Explorer {
     const heuristic = histogram ? (s.view === "mean" || s.view === "quantile" ? "Line" : "Heatmap") : info ? "Table" : state ? "State timeline" : family.activity ? "Active intervals" : family.runtime ? "Runtime epochs" : "Line";
     const renderOptions = [["", "Auto · " + heuristic]];
     for (const mode of renderModes) {
-      if (mode.meters || (mode.timestamp && !family.timestamp) || (mode.families && !mode.families.includes(family.type))) continue;
+      if ((mode.name === "duration" && family.timestamp) || mode.meters || (mode.timestamp && !family.timestamp) || (mode.families && !mode.families.includes(family.type))) continue;
       const text = mode.name === "runtime" && family.activity ? "Active intervals" : mode.name === "line" ? (histogram && !s.view ? "Bucket lines" : family.runtime || family.activity ? "Age line" : mode.label) : mode.name === "area" && histogram && !s.view ? "Stacked buckets" : mode.label;
       renderOptions.push([mode.name,text]);
     }
     const data = el("fieldset", { class: "x-query-controls" }, el("legend", { text: "Data" }));
     const display = el("fieldset", { class: "x-display-controls" }, el("legend", { text: "Display" }),
       label("Render", renderOptions, s.render === "auto" ? "" : s.render,
-        (render) => change(render === "heatmap" ? { render, view: "", quantile: "" } : { render })));
+        (render) => change((render === "heatmap" || render === "duration") ? { render, view: "", quantile: "" } : { render })));
+    if (s.render === "duration") display.append(el("label", {}, "Match values", el("input", { value: s.durationValues || "1", placeholder: "0,1", "aria-label": "Gauge values to show as durations", onchange: (e) => change({ durationValues: e.target.value }) })));
     if (histogram) {
       const value = s.view === "quantile" ? "quantile:" + s.quantile : s.view || "";
       const choices = [["", "Histogram distribution"], ["mean", "Average (sum / count)"], ...[0.5, 0.9, 0.95, 0.99].map((q) => ["quantile:" + q, "p" + q * 100])];
@@ -634,7 +638,7 @@ export class Explorer {
     const copy = el("button", { text: "Copy YAML", onclick: async () => { await navigator.clipboard.writeText(source); copy.textContent = "Copied"; setTimeout(() => (copy.textContent = "Copy YAML"), 1200); } });
     const change = (patch) => {
       const settings = { ...this.s, ...patch };
-      this.previewModes.set(this.s.p + "\0" + family.job + "\0" + family.name, Object.fromEntries(["agg", "by", "top", "render", "view", "quantile", "split"].map((key) => [key, settings[key]])));
+      this.previewModes.set(this.s.p + "\0" + family.job + "\0" + family.name, Object.fromEntries(["agg", "by", "top", "render", "view", "quantile", "split", "durationValues"].map((key) => [key, settings[key]])));
       this.set(patch, true);
     };
     const modes = this.modeControls(family, this.s, change);

@@ -1,6 +1,6 @@
 {{- /* Bundled ClusterCharts/ClusterDashboards and ClusterDashboardLinks. */}}
 {{- if .Values.provision.dashboards }}
-{{- range $path, $_ := .Files.Glob "files/{resources,alerts}/*.yaml" }}
+{{- range $path, $_ := .Files.Glob "files/{resources,alerts,targets}/*.yaml" }}
 ---
 {{ $.Files.Get $path }}
 {{- end }}

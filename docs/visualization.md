@@ -42,6 +42,13 @@ An epoch-age line uses `timestamp(metric) - metric`, so repeated query evaluatio
 
 Implementation: [compiler](../internal/compile/compile.go), [Go units](../internal/units/units.go), [browser units](../ui/embed.js).
 
+## Gauge value durations
+
+An ordinary gauge can use `render: duration` with `duration.values`, a list of exact numeric `value`, human-readable `label` and optional `color` mappings. Each mapped value renders contiguous observed intervals with elapsed-duration labels, using the shared state-interval renderer. Unmapped, missing and nonfinite samples break intervals; no interval bridges a missing query step. Durations start at the first matching sample in the selected window, rather than claiming the underlying condition started then. Multiple mappings show transitions in one entity lane; a single mapping isolates one value. This does not change gauge inference, ingestion or PromQL, and does not apply to counters, histograms or timestamp ages.
+
+The bundled target history maps `up = 1` to green **Up** intervals and `up = 0` to red **Down** intervals, with currently down targets first. It keeps all returned target lanes rather than selecting the twelve highest values. Explore offers **Value durations** and comma-separated **Match values**, preserved in its URL and YAML export. Chart details may stack numeric series by `job`, including sources spanning all jobs; job stays an exact authorization boundary on each query leaf.
+
+
 ## Histogram distributions and statistics
 
 ### Distribution rendering
@@ -195,7 +202,7 @@ One Go scene, layout and renderer produces browser SVG and the display list rast
 
 Explore exports a combined view as a `ClusterChart`. A split view exports a `ClusterDashboard` with a repeat bound to the split label and an inline chart. Filters, metric identity, statistic, render mode, aggregation and Top choices become typed fields; selected split-label values become dashboard variable choices. Export provides YAML to install; it does not save resources directly from the browser.
 
-`chart/files/` contains automatically provisioned general-purpose Kubernetes resource and alert dashboards. [Examples](../examples/README.md) are applied explicitly and are not included in Helm's bundled dashboard glob. Removing an example or changing the public bundle is separate from removing an installation's independently managed dashboards.
+`chart/files/` contains automatically provisioned general-purpose Kubernetes resource, alert and monitoring-target dashboards. The Monitoring targets dashboard uses `up` across all discovered jobs for responding percentages, responding versus discovered counts, and per-target 0/1 history; scrape duration and sample counts provide diagnostics. It preserves missing-sample gaps and offers namespace, node, pod and instance filters plus per-instance chart details. [Examples](../examples/README.md) are applied explicitly and are not included in Helm's bundled dashboard glob. Removing an example or changing the public bundle is separate from removing an installation's independently managed dashboards.
 
 ## Planned work
 

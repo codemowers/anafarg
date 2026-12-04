@@ -1,0 +1,47 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: targets
+spec:
+  title: Monitoring targets
+  description: Prometheus scrape health across all jobs. Up is 1 for a successful scrape and 0 for a failed scrape; missing targets are gaps. Inspect individual instances and scrape duration or sample counts.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+    - label: namespace
+      title: Namespace
+      context: namespace
+    - label: node
+      title: Node
+      context: node
+    - label: pod
+      title: Pod
+      context: pod
+    - label: instance
+      title: Instance
+  layout:
+    stack:
+      - heading: Scrape health
+      - row:
+          children:
+            - chartRef: targets-availability
+              height: 320
+            - chartRef: targets-count
+              height: 320
+      - chartRef: targets-up
+        height: 480
+      - heading: Scrape diagnostics
+      - row:
+          children:
+            - chartRef: targets-scrape-duration
+              height: 320
+            - chartRef: targets-scrape-samples
+              height: 320
