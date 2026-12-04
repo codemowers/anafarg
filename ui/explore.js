@@ -325,9 +325,9 @@ export class Explorer {
       ...namespaces.map((namespace) => el("option", { value: namespace, text: namespace })),
       jobs.some((j) => !j.monitors?.length) ? el("option", { value: "-", text: "Unattributed" }) : null);
     namespaceSelect.value = this.s.namespace;
-    const exact = el("label", { class: "x-exact" }, el("input", { type: "checkbox", checked: this.s.exact,
-      onchange: (e) => this.set({ exact: e.target.checked, job: "", family: "", vars: this.s.vars }, true) }), "Exact metric name");
-    const side = el("aside", { class: "x-side" }, promSelect, namespaceSelect, search, exact,
+    const fuzzy = el("label", { class: "x-fuzzy" }, el("input", { type: "checkbox", checked: !this.s.exact,
+      onchange: (e) => this.set({ exact: !e.target.checked, job: "", family: "", vars: this.s.vars }, true) }), "Fuzzy match");
+    const side = el("aside", { class: "x-side" }, promSelect, namespaceSelect, search, fuzzy,
       el("button", { text: "Refresh discovery", onclick: async (e) => {
         const button = e.currentTarget; button.disabled = true;
         try { await this.loadCatalog(true); this.render(); } catch (err) { button.textContent = err.message; button.disabled = false; }

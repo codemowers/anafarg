@@ -311,4 +311,4 @@ details.alert-group > summary { color: var(--text); }
   .alert-item-meta:empty { display: none; }
   .alert-item small { white-space: normal; }
 }
-.x-exact { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.x-fuzzy { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
