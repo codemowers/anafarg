@@ -1,5 +1,7 @@
-# llama.cpp model servers and the GPU they share. The GPU charts come from
-# drm-exporter. Weights a model offloads to the GPU are GPU memory (shared
+# llama.cpp model servers and the GPU they share. The GPU charts accept DRM
+# metrics from drm-exporter or the amdgpu.sh textfile collector in any scrape
+# job; see gpu-charts.yaml for the collector link.
+# Weights offloaded to the GPU are GPU memory (shared
 # system memory on integrated GPUs) and do not count towards the Pod's
 # working set; layers kept on the CPU do.
 apiVersion: anafarg.codemowers.io/v1alpha1

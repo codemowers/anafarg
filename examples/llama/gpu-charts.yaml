@@ -1,4 +1,6 @@
-# ---------- GPU (drm-exporter) ----------
+# ---------- GPU (DRM metrics from any job) ----------
+# Works with drm-exporter or the amdgpu.sh textfile collector:
+# https://github.com/codemowers/prometheus-textfile-collectors/blob/d35ad66e90f89c7b76067ad187e7ab8c8f4682a8/amdgpu.sh
 apiVersion: anafarg.codemowers.io/v1alpha1
 kind: ClusterChart
 metadata:
@@ -18,10 +20,10 @@ spec:
   colorBy:
     - node
   series:
-    - job: drm-exporter
+    - job: "*"
       name: drm_memory_used_bytes
       role: usage
-    - job: drm-exporter
+    - job: "*"
       name: drm_memory_total_bytes
       role: capacity
 ---
@@ -36,7 +38,7 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: drm-exporter
+    job: "*"
     name: drm_engine_utilization_ratio
   unit: ratio
   min: 0
@@ -64,12 +66,12 @@ spec:
       - node
       - domain
   series:
-    - job: drm-exporter
+    - job: "*"
       name: drm_frequency_hertz
       match:
         kind: actual
       role: usage
-    - job: drm-exporter
+    - job: "*"
       name: drm_frequency_hertz
       match:
         kind: max
