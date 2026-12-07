@@ -9,7 +9,8 @@
 // stale.
 //
 // Several -url values rotate, each shown for -cycle with a progress bar at
-// the bottom counting down to the next one. Links may be display URLs or,
+// the bottom counting down to the next one. A dashboard taller than the
+// screen is split into pages, which rotate the same way. Links may be display URLs or,
 // on an anonymous installation, ordinary dashboard links whose ?var-…
 // parameters bind that dashboard's variables.
 //
@@ -62,17 +63,19 @@ type config struct {
 	cycle     time.Duration
 	fps       float64
 	screens   string
-	vlcListen string
-	vlcSize   string
-	vlcFPS    float64
+	listen    string
+	size      string
+	streamFPS float64
 	device    string
 	format    string
 	output    string
 	windowed  bool
+	keepAwake bool
 	scale     float64
 	width     int
 	height    int
 	png       string
+	page      int
 	cacheDir  string
 	client    *http.Client
 }
@@ -85,22 +88,24 @@ func main() {
 	flag.StringVar(&c.rng, "range", "", "time range such as 1h or 7d (default: the dashboard's)")
 	flag.StringVar(&c.theme, "theme", "dark", "light or dark")
 	flag.DurationVar(&c.interval, "interval", time.Minute, "how often data is fetched; with -slide charts still move smoothly in between")
-	flag.DurationVar(&c.cycle, "cycle", time.Minute, "how long each dashboard is shown when there are more dashboards than screens; slots align to the clock so screens and machines switch together")
+	flag.DurationVar(&c.cycle, "cycle", 30*time.Second, "how long each view (a dashboard, or one page of a dashboard taller than the screen) is shown when there are more views than screens; slots align to the clock so screens and machines switch together")
 	flag.Float64Var(&c.fps, "slide", 0, "slide charts to the left continuously between refreshes, redrawing this many times per second (e.g. 2); 0 moves them only on refresh")
-	flag.StringVar(&c.output, "output", "auto", "auto (Wayland when WAYLAND_DISPLAY is set, else framebuffer; none with only -vlc-listen), wayland, fbdev or none")
+	flag.StringVar(&c.output, "output", "auto", "auto (Wayland when WAYLAND_DISPLAY is set, else framebuffer; none with only -listen), wayland, fbdev or none")
 	flag.StringVar(&c.screens, "screens", "all", "Wayland monitors to fill: all, or connector names such as DP-1,HDMI-A-1 (see -list-screens)")
 	listScreens := flag.Bool("list-screens", false, "print the connected Wayland monitors, then exit")
-	flag.StringVar(&c.vlcListen, "vlc-listen", "", "serve wall screens to VLC players at this address, e.g. :8792 (open http://HOST:8792/screen.mkv)")
-	flag.StringVar(&c.vlcSize, "vlc-size", "1280x720", "default VLC screen size; a player can ask for ?size=WIDTHxHEIGHT")
-	flag.DurationVar(&vlcKeepalive, "vlc-keepalive", time.Second, "repeat the last frame to VLC players this often")
-	flag.Float64Var(&c.vlcFPS, "vlc-fps", 2, "most frames per second sent to a VLC player (the last frame repeats every second)")
+	flag.StringVar(&c.listen, "listen", "", "serve wall screens over HTTP at this address, e.g. :8792: open http://HOST:8792/ in a browser (MJPEG, or PNG refresh in Internet Explorer), or http://HOST:8792/screen.mkv in VLC")
+	flag.StringVar(&c.size, "size", "1280x720", "default size of a network screen; clients ask for ?size=WIDTHxHEIGHT (the browser page sends its window size)")
+	flag.DurationVar(&streamKeepalive, "stream-keepalive", time.Second, "repeat the last frame to network streams this often")
+	flag.Float64Var(&c.streamFPS, "stream-fps", 2, "most frames per second sent to a network stream")
 	flag.Float64Var(&c.scale, "scale", 0, "device pixels per layout pixel; 0 derives it from the display's DPI (about DPI/45, at least 2)")
+	flag.BoolVar(&c.keepAwake, "keep-awake", true, "keep local screens on: block the screensaver and screen blanking while showing dashboards (Wayland idle-inhibit, else gnome-session-inhibit; console blanking on a framebuffer). A helper with only network screens (-output none) is a proxy and never blocks it")
 	flag.BoolVar(&c.windowed, "windowed", false, "Wayland: start in a window instead of fullscreen (drag to move; F or double click toggles fullscreen; Left/Right switch dashboards; 1-9 pick the time range from 15m to 90d; Esc quits)")
 	flag.StringVar(&c.device, "fb", "/dev/fb0", "framebuffer device")
 	flag.StringVar(&c.format, "pixel-format", "auto", "auto, bgra, rgba or rgb565")
 	flag.IntVar(&c.width, "width", 0, "framebuffer/PNG width in pixels; initial window width under Wayland")
 	flag.IntVar(&c.height, "height", 0, "framebuffer/PNG height in pixels; initial window height under Wayland")
 	flag.StringVar(&c.png, "png", "", "render once to this PNG file instead of the framebuffer")
+	flag.IntVar(&c.page, "page", 1, "with -png and -height: the page of a dashboard taller than the image")
 	listVars := flag.Bool("list-vars", false, "print the dashboard's variables and their values, then exit")
 	insecure := flag.Bool("insecure-skip-verify", false, "do not verify the server certificate (lab use only)")
 	discover := flag.Bool("discover", false, "find ClusterDashboardLinks and DashboardLinks with kubectl in every kubeconfig context (or -contexts), print a command that shows them without kubectl, then show them")
@@ -110,6 +115,13 @@ func main() {
 	flag.StringVar(&c.cacheDir, "cache-dir", filepath.Join(cache, "anafarg-fb"), "where the last data is kept")
 	flag.Parse()
 	c.urls = urls
+	if *listScreens {
+		if err := listMonitors(); err != nil {
+			slog.Error("anafarg-fb", "error", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if *discover {
 		var only []string
 		for _, kc := range strings.Split(*contexts, ",") {
@@ -141,13 +153,6 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var err error
-	if *listScreens {
-		if err := listMonitors(); err != nil {
-			slog.Error("anafarg-fb", "error", err)
-			os.Exit(1)
-		}
-		return
-	}
 	switch {
 	case *listVars:
 		err = c.listVariables(ctx)
@@ -170,7 +175,7 @@ func base(raw string) (string, url.Values, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return "", nil, fmt.Errorf("invalid URL %q", raw)
 	}
-	p := strings.TrimSuffix(strings.TrimSuffix(u.Path, "/legacy"), "/")
+	p := strings.TrimSuffix(u.Path, "/")
 	switch {
 	case strings.HasPrefix(p, "/public/"), strings.HasPrefix(p, "/d/"), strings.HasPrefix(p, "/api/v1/dashboards/"):
 	case strings.HasPrefix(p, "/dashboards/"):
@@ -323,7 +328,7 @@ func (c *config) renderPNG(ctx context.Context) error {
 	if scale <= 0 {
 		scale = 1
 	}
-	img := render.DashboardImage(d, float64(w)/scale, float64(h)/scale, scale, c.options())
+	img := render.DashboardImage(d, float64(w)/scale, float64(h)/scale, scale, c.page-1, c.options())
 	return os.WriteFile(c.png, render.PNG(img), 0o644)
 }
 
@@ -386,7 +391,7 @@ type output interface {
 }
 
 // run builds the wall: one screen per selected monitor (Wayland), the
-// framebuffer, and any VLC players that connect.
+// framebuffer, and any network screens that connect.
 func (c *config) run(ctx context.Context) error {
 	wl, err := newWall(c)
 	if err != nil {
@@ -400,7 +405,7 @@ func (c *config) run(ctx context.Context) error {
 		if os.Getenv("WAYLAND_DISPLAY") != "" {
 			kind = "wayland"
 		}
-		if c.vlcListen != "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		if c.listen != "" && os.Getenv("WAYLAND_DISPLAY") == "" {
 			kind = "none"
 		}
 	}
@@ -413,6 +418,10 @@ func (c *config) run(ctx context.Context) error {
 		}
 		defer d.Close()
 		stop = d.Closed()
+		d.keepAwake = c.keepAwake
+		if c.keepAwake {
+			keepWaylandAwake(ctx, d)
+		}
 		if c.windowed {
 			ww, hh := c.width, c.height
 			if ww == 0 || hh == 0 {
@@ -442,25 +451,28 @@ func (c *config) run(ctx context.Context) error {
 			return err
 		}
 		defer fb.Close()
+		if c.keepAwake {
+			keepConsoleAwake()
+		}
 		wl.add(ctx, fb)
 	case "none":
-		if c.vlcListen == "" {
-			return fmt.Errorf("-output none needs -vlc-listen")
+		if c.listen == "" {
+			return fmt.Errorf("-output none needs -listen")
 		}
 	default:
 		return fmt.Errorf("-output must be auto, wayland, fbdev or none")
 	}
-	if c.vlcListen != "" {
-		vw, vh, err := parseSize(c.vlcSize)
+	if c.listen != "" {
+		vw, vh, err := parseSize(c.size)
 		if err != nil {
-			return fmt.Errorf("-vlc-size: %w", err)
+			return fmt.Errorf("-size: %w", err)
 		}
-		v := &vlcServer{w: wl, ctx: ctx, width: vw, height: vh, fps: max(0.5, c.vlcFPS)}
-		srv := &http.Server{Addr: c.vlcListen, Handler: v.handler(), ReadHeaderTimeout: 10 * time.Second}
+		v := &netServer{w: wl, ctx: ctx, width: vw, height: vh, fps: max(0.5, c.streamFPS)}
+		srv := &http.Server{Addr: c.listen, Handler: v.handler(), ReadHeaderTimeout: 10 * time.Second}
 		go func() {
-			slog.Info("vlc screens", "url", "http://"+c.vlcListen+"/screen.mkv")
+			slog.Info("network screens", "url", "http://"+c.listen+"/")
 			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				slog.Error("vlc listener", "error", err)
+				slog.Error("listener", "error", err)
 				cancel()
 			}
 		}()

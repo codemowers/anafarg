@@ -9,7 +9,14 @@ import (
 
 // Legend labels retain only what distinguishes the series in this view.
 // Full names and labels remain in the frame and tooltip data.
-func legendNames(lines []frame.Line) []string {
+func legendNames(lines []frame.Line, explicit bool) []string {
+	if explicit {
+		out := make([]string, len(lines))
+		for i, line := range lines {
+			out[i] = line.Name
+		}
+		return out
+	}
 	var sets []map[string]string
 	for _, line := range lines {
 		if !line.IsReference() && len(line.Labels) > 0 {

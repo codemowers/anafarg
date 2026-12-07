@@ -40,15 +40,15 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 				case "/api/v1/metadata":
 					reply(map[string]any{name: []any{map[string]string{"type": typ}}})
 				case "/api/v1/labels":
-					reply([]string{"__name__", "job", "namespace", "pod", "container", "le"})
+					reply([]string{"__name__", "job", "namespace", "pod", "container", "le", "instance"})
 				case "/api/v1/query":
 					if strings.Contains(q, "count_over_time") {
 						if !strings.Contains(q, `job="kubelet"`) || !strings.Contains(q, `namespace="team-a"`) || !strings.Contains(q, `container!=""`) {
 							t.Error("source labels lost scope", q)
 						}
 						reply(map[string]any{"resultType": "vector", "result": []any{
-							map[string]any{"metric": map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "a", "container": "app"}, "value": []any{now.Unix(), "1"}},
-							map[string]any{"metric": map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "b", "container": "app"}, "value": []any{now.Unix(), "1"}},
+							map[string]any{"metric": map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "a", "container": "app", "instance": "clock-a"}, "value": []any{now.Unix(), "1"}},
+							map[string]any{"metric": map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "b", "container": "app", "instance": "clock-b"}, "value": []any{now.Unix(), "1"}},
 						}})
 					} else {
 						reply(map[string]any{"resultType": "vector", "result": []any{map[string]any{"metric": map[string]string{"job": "kubelet", "__name__": inventory}, "value": []any{now.Unix(), "1"}}}})
@@ -63,10 +63,10 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 					var rows []any
 					switch {
 					case strings.HasPrefix(q, "group by ("):
-						rows = []any{row(map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "a", "container": "app"}, "1"), row(map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "b", "container": "app"}, "1")}
+						rows = []any{row(map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "a", "container": "app", "instance": "clock-a"}, "1"), row(map[string]string{"job": "kubelet", "namespace": "team-a", "pod": "b", "container": "app", "instance": "clock-b"}, "1")}
 					case histogram:
 						value, twice := "1", "2"
-						if strings.Contains(q, `pod="b"`) {
+						if strings.Contains(q, `pod="b"`) || strings.Contains(q, `instance="clock-b"`) {
 							value, twice = "2", "4"
 						}
 						rows = []any{row(map[string]string{"le": "0.1"}, value), row(map[string]string{"le": "+Inf"}, twice)}
@@ -91,6 +91,17 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 			fr := s.EvalChart(context.Background(), viewer, "test", spec, *s.DefaultPrometheus, panel.Style{}, p)
 			if fr.Error != nil {
 				t.Fatal(fr.Error)
+			}
+			if len(fr.Queries) == 0 {
+				t.Fatal("detail expressions must not require an external Prometheus URL")
+			}
+			if histogram {
+				request := httptest.NewRequest(http.MethodGet, "/?split=auto", nil)
+				// Histograms split before pooling, including the automatic instance choice.
+				result := s.chartDetailResult(request, viewer, spec, *s.DefaultPrometheus, panel.Style{}, p, fr, 800, 300, "auto")
+				if result.Details == nil || len(result.Details.Groups) != 2 || len(result.Details.Split) != 1 || result.Details.Split[0] != "instance" {
+					t.Fatal("missing histogram source labels")
+				}
 			}
 			request := httptest.NewRequest(http.MethodGet, "/?split=pod", nil)
 			result := s.chartDetailResult(request, viewer, spec, *s.DefaultPrometheus, panel.Style{}, p, fr, 800, 300, "test")

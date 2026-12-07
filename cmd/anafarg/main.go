@@ -4,7 +4,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -69,8 +68,6 @@ func main() {
 
 func run() error {
 	listen := flag.String("listen", env("LISTEN", ":8787"), "main listener")
-	displayListen := flag.String("display-listen", env("DISPLAY_LISTEN", ""), "display-only listener for legacy clients (empty disables)")
-	displayTLS := flag.String("display-tls", env("DISPLAY_TLS_MODE", "none"), "display listener TLS: none, legacy (TLS 1.0+) or modern")
 	resources := flag.String("resources", env("RESOURCES_DIR", ""), "comma-separated directories of Anafarg resource YAML used instead of Kubernetes")
 	kubeconfig := flag.String("kubeconfig", env("KUBECONFIG", ""), "kubeconfig path (default: in-cluster)")
 	kubeContext := flag.String("context", env("KUBE_CONTEXT", ""), "kubeconfig context")
@@ -261,38 +258,12 @@ func run() error {
 		go srv.RunLinkStatus(ctx, w, time.Minute)
 	}
 
-	errs := make(chan error, 2)
+	errs := make(chan error, 1)
 	main := &http.Server{Addr: *listen, Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		slog.Info("listening", "addr", *listen, "auth", *authMode, "revision", revision)
 		errs <- main.ListenAndServe()
 	}()
-	var display *http.Server
-	if *displayListen != "" {
-		display = &http.Server{Addr: *displayListen, Handler: srv.DisplayHandler(), ReadHeaderTimeout: 10 * time.Second}
-		go func() {
-			slog.Info("display listener", "addr", *displayListen, "tls", *displayTLS)
-			switch *displayTLS {
-			case "none":
-				errs <- display.ListenAndServe()
-			case "legacy", "modern":
-				cfg := &tls.Config{MinVersion: tls.VersionTLS12}
-				if *displayTLS == "legacy" {
-					// Firefox 3.5 / Windows XP speak TLS 1.0 with CBC suites.
-					cfg.MinVersion = tls.VersionTLS10
-					cfg.CipherSuites = []uint16{
-						tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
-						tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA, tls.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,
-						tls.TLS_RSA_WITH_AES_128_CBC_SHA, tls.TLS_RSA_WITH_AES_256_CBC_SHA,
-					}
-				}
-				display.TLSConfig = cfg
-				errs <- display.ListenAndServeTLS(env("DISPLAY_TLS_CERT", "/tls/tls.crt"), env("DISPLAY_TLS_KEY", "/tls/tls.key"))
-			default:
-				errs <- fmt.Errorf("DISPLAY_TLS_MODE must be none, legacy or modern")
-			}
-		}()
-	}
 	select {
 	case err := <-errs:
 		if !errors.Is(err, http.ErrServerClosed) {
@@ -303,9 +274,6 @@ func run() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = main.Shutdown(shutdown)
-	if display != nil {
-		_ = display.Shutdown(shutdown)
-	}
 	return nil
 }
 

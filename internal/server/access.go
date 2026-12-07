@@ -98,7 +98,7 @@ func (s *Server) display(h func(http.ResponseWriter, *http.Request, *access)) ht
 	return func(w http.ResponseWriter, r *http.Request) {
 		a, status, msg := s.resolveDisplay(r)
 		if a == nil {
-			if strings.HasSuffix(r.URL.Path, "/") || strings.HasSuffix(r.URL.Path, "/legacy") {
+			if strings.HasSuffix(r.URL.Path, "/") {
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.WriteHeader(status)
 				fmt.Fprintf(w, "<!DOCTYPE html><title>Anafarg</title><p>%s</p>", html.EscapeString(msg))

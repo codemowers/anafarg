@@ -127,6 +127,9 @@ func buildLines(in *Input, f *frame.Frame) {
 // reduceLines selects whole series once per frame, then sums excluded
 // series at each timestamp so their history remains in the stacked total.
 func reduceLines(in *Input, f *frame.Frame, raw []frame.Line, explicit []string) ([]frame.Line, []string) {
+	if in.Spec.Render == "countdown" && in.Spec.Top == nil {
+		return raw, explicit
+	}
 	limit, share, others := DefaultLineLimit, 0.0, false
 	if top := in.Spec.Top; top != nil {
 		limit, share, others = top.Count, top.MinShare, top.Others

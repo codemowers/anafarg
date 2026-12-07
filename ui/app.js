@@ -1,6 +1,6 @@
 // Anafarg application shell: dashboard list, dashboards, standalone charts
 // and public/unlisted display pages. Rendering lives in embed.js.
-import { Client, DashboardView, PanelView, PANEL_CSS, markerControl, timezoneControl, selectFrame, sortLabelValues } from "./embed.js";
+import { prometheusQueryURL, Client, DashboardView, PanelView, PANEL_CSS, markerControl, timezoneControl, selectFrame, sortLabelValues } from "./embed.js";
 import { renderBreadcrumbs } from "./navigation.js";
 import { mountAlertList, mountAlertPage } from "./alerts.js";
 
@@ -101,12 +101,20 @@ async function list(s) {
 }
 
 function dashboard(base, title) {
+  const query = new URLSearchParams(location.search);
+  const panel = query.get("panel");
+  if (panel) {
+    const path = base + "/panels/" + encodeURIComponent(panel);
+    if (base.startsWith("/api/v1/")) {
+      resourceNavigation("Chart", title);
+      if (query.get("view") === "source") return resourceSource(path + "/source");
+    }
+    return chartDetail(path, title, true);
+  }
   if (base.startsWith("/api/v1/")) {
     resourceNavigation("Dashboard", title);
-    if (new URLSearchParams(location.search).get("view") === "source") return resourceSource(base + "/source");
+    if (query.get("view") === "source") return resourceSource(base + "/source");
   }
-  const panel = new URLSearchParams(location.search).get("panel");
-  if (panel) return chartDetail(base + "/panels/" + encodeURIComponent(panel), title, true);
   if (base === "/api/v1/dashboards/alerts") {
     const alert = new URLSearchParams(location.search).get("alert");
     if (alert) {
@@ -277,7 +285,8 @@ async function links() {
 
 async function resourceSource(path) {
   try {
-    const data = await client.get(path);
+    const params = [...new URLSearchParams(location.search)].filter(([key]) => key === "range" || key === "end" || key.startsWith("var-"));
+    const data = await client.get(path, params);
     const { highlightYAML } = await import("./explore.js");
     const section = data.kind === "ClusterChart" ? "charts" : "dashboards";
     const visual = new URL(location.href); visual.searchParams.delete("view");
@@ -360,7 +369,8 @@ function chartDetail(path, title, fromDashboard) {
     return out;
   };
   const status = el("span", { class: "muted chart-detail-status" });
-  const prometheusLinks = el("span", { class: "chart-prometheus-links" });
+  const help = el("p", { class: "muted chart-detail-help", hidden: true });
+  const expressions = el("section", { class: "x-source chart-expressions", hidden: true });
   const filter = el("input", { type: "search", placeholder: "Filter charts and labels", value: query.get("filter") || "", "aria-label": "Filter charts and labels" });
   const labelSelect = el("select", { "aria-label": "Filter state rows by label", onchange: () => {
     stateLabel = labelSelect.value; stateValue = ""; updateURL(); view.load();
@@ -384,21 +394,17 @@ function chartDetail(path, title, fromDashboard) {
   const view = new PanelView({
     client, path, height: Math.max(420, Math.min(900, innerHeight-210)), title, onAuth: login, params,
     onData: ({ frame, details }) => {
-      prometheusLinks.replaceChildren();
-      if (frame.prometheusExternalURL && frame.queries?.length) {
-        const link = (queries, text) => {
-          const url = new URL(frame.prometheusExternalURL.replace(/\/$/, "") + "/query");
-          for (const [i, query] of queries.entries()) {
-            url.searchParams.set("g" + i + ".expr", query.expr);
-            url.searchParams.set("g" + i + ".tab", "graph");
-            url.searchParams.set("g" + i + ".range_input", state.range);
-            if (frame.end) url.searchParams.set("g" + i + ".end_input", new Date(frame.end).toISOString());
-          }
-          return el("a", { href: url.href, target: "_blank", rel: "noopener noreferrer", text });
-        };
-        prometheusLinks.append(link(frame.queries, "Open in Prometheus ↗"));
-        if (frame.queries.length > 1) for (const query of frame.queries) prometheusLinks.append(link([query], query.title + " ↗"));
-      }
+      help.textContent = frame.description || "";
+      help.hidden = !help.textContent;
+      const groups = details?.groups || [];
+      const queries = [...new Map([...(frame.queries || []), ...groups.flatMap((group) => group.frame?.queries || [])].map((query) => [query.expr, query])).values()];
+      expressions.hidden = !queries.length;
+      expressions.replaceChildren(el("h2", { text: "PromQL" }), ...queries.map((query) => {
+        const code = el("code", { text: query.expr });
+        const href = prometheusQueryURL(frame.prometheusExternalURL, [query.expr], state.range, frame.end);
+        return el("div", { class: "x-query" }, el("p", { class: "muted", text: query.title }),
+          el("pre", { class: "x-yaml chart-query-expression" }, href ? el("a", { href, target: "_blank", rel: "noopener noreferrer", title: "Open this query in Prometheus", class: "chart-query-link" }, code) : code));
+      }));
       const filters = details?.filters || [];
       labelSelect.hidden = valueSelect.hidden = !filters.length;
       labelSelect.replaceChildren(el("option", { value: "", text: "Filter by label" }), ...filters.map((f) => el("option", { value: f.label, text: f.title })));
@@ -447,8 +453,8 @@ function chartDetail(path, title, fromDashboard) {
   range.value = state.range;
   host.hidden = false; host.replaceChildren(markerControl(client));
   document.getElementById("time-window").replaceChildren(range);
-  main.replaceChildren(el("div", { class: "page chart-detail-page" },
-    el("div", { class: "chart-data-controls" }, filter, labelSelect, valueSelect, groupSelect, stackSelect, prometheusLinks, status), view.root, groupHost));
+  main.replaceChildren(el("div", { class: "page chart-detail-page" }, help,
+    el("div", { class: "chart-data-controls" }, filter, labelSelect, valueSelect, groupSelect, stackSelect, status), view.root, groupHost, expressions));
   view.load();
   let resize;
   new ResizeObserver(() => { clearTimeout(resize); resize = setTimeout(() => {

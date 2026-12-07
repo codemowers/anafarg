@@ -30,6 +30,9 @@ func applyRendering(in *Input, f *frame.Frame) {
 		}
 		for i := 0; i < n; i++ {
 			lo, hi := h.Lower, math.Inf(1)
+			if i == 0 && h.Underflow {
+				lo = math.Inf(-1)
+			}
 			if i > 0 {
 				lo = h.Bounds[i-1]
 			}

@@ -3,6 +3,7 @@ package panel
 import (
 	"fmt"
 	"github.com/codemowers/anafarg/internal/compile"
+	"github.com/codemowers/anafarg/internal/labelpolicy"
 	"github.com/codemowers/anafarg/internal/prom"
 	"strconv"
 	"strings"
@@ -30,10 +31,13 @@ func enrich(plan *compile.EnrichPlan, info []prom.Series, sets []map[string]stri
 		for _, l := range plan.Labels {
 			p[l] = s.Labels[l]
 		}
-		if old, ok := payloads[k]; ok && fmt.Sprint(old) != fmt.Sprint(p) {
-			ambiguous[k] = true
+		if old, ok := payloads[k]; ok {
+			if labelpolicy.MergeLabels(old, p) {
+				ambiguous[k] = true
+			}
+		} else {
+			payloads[k] = p
 		}
-		payloads[k] = p
 	}
 	matched, amb := 0, 0
 	for _, set := range sets {

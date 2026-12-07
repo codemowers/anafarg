@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/codemowers/anafarg/internal/labelpolicy"
 	"github.com/codemowers/anafarg/internal/presentation"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -130,15 +131,24 @@ type Where struct {
 
 // Enrich adds info labels with a left join; unmatched series remain.
 type Enrich struct {
-	Info   string   `json:"info"`
-	Job    string   `json:"job,omitempty"`
-	Keys   []string `json:"keys"`
-	Labels []string `json:"labels"`
+	Info    string      `json:"info,omitempty"`
+	Sources []FamilyRef `json:"sources,omitempty"`
+	Job     string      `json:"job,omitempty"`
+	Keys    []string    `json:"keys"`
+	Labels  []string    `json:"labels"`
 }
 
 type Column struct {
 	Label string `json:"label"`
 	Title string `json:"title,omitempty"`
+}
+
+// Band marks a value interval: Min is inclusive, Max exclusive; nil is unbounded.
+type Band struct {
+	Min   *float64 `json:"min,omitempty"`
+	Max   *float64 `json:"max,omitempty"`
+	Color string   `json:"color"`
+	Label string   `json:"label,omitempty"`
 }
 
 type Threshold struct {
@@ -172,6 +182,7 @@ type DurationValue struct {
 }
 
 type ChartSpec struct {
+	TimeAxis          string               `json:"timeAxis,omitempty"`
 	Duration          *Duration            `json:"duration,omitempty"`
 	Details           *presentation.Detail `json:"details,omitempty"`
 	ReferenceRevealAt *float64             `json:"referenceRevealAt,omitempty"`
@@ -214,6 +225,7 @@ type ChartSpec struct {
 	Unit       string      `json:"unit,omitempty"`
 	Min        *float64    `json:"min,omitempty"`
 	Max        *float64    `json:"max,omitempty"`
+	Bands      []Band      `json:"bands,omitempty"`
 	Thresholds []Threshold `json:"thresholds,omitempty"`
 	// Colors maps legend text to an explicit CSS color.
 	Colors map[string]string `json:"colors,omitempty"`
@@ -397,13 +409,27 @@ func (c *ChartSpec) Families() []FamilyRef {
 		out = append(out, FamilyRef{Job: c.Where.Job, Name: c.Where.Info})
 	}
 	if c.Enrich != nil {
-		out = append(out, FamilyRef{Job: c.Enrich.Job, Name: c.Enrich.Info})
+		if c.Enrich.Info != "" {
+			out = append(out, FamilyRef{Job: c.Enrich.Job, Name: c.Enrich.Info})
+		}
+		out = append(out, c.Enrich.Sources...)
 	}
 	return out
 }
 
 // Validate checks local invariants that do not need discovery.
 func (c *ChartSpec) Validate() error {
+	if c.Render == "countdown" && c.Metric == nil {
+		return fmt.Errorf("countdown rendering requires one timestamp metric")
+	}
+	if c.TimeAxis != "" && c.TimeAxis != "absolute" && c.TimeAxis != "relative" {
+		return fmt.Errorf("timeAxis must be absolute or relative")
+	}
+	for _, recipe := range c.Legend {
+		if err := labelpolicy.ValidateLegend(recipe); err != nil {
+			return err
+		}
+	}
 	if c.ReferenceRevealAt != nil && (math.IsNaN(*c.ReferenceRevealAt) || math.IsInf(*c.ReferenceRevealAt, 0) || *c.ReferenceRevealAt <= 0 || *c.ReferenceRevealAt > 1) {
 		return fmt.Errorf("referenceRevealAt must be within (0,1]")
 	}
@@ -476,6 +502,24 @@ func (c *ChartSpec) Validate() error {
 		}
 		if !staged {
 			return fmt.Errorf("then requires aggregate")
+		}
+	}
+	if len(c.Bands) > 16 {
+		return fmt.Errorf("bands takes at most 16 intervals")
+	}
+	for i, band := range c.Bands {
+		_, err := hex.DecodeString(strings.TrimPrefix(band.Color, "#"))
+		if len(band.Color) != 7 || !strings.HasPrefix(band.Color, "#") || err != nil {
+			return fmt.Errorf("band colors must be #rrggbb")
+		}
+		if band.Min != nil && (math.IsNaN(*band.Min) || math.IsInf(*band.Min, 0)) || band.Max != nil && (math.IsNaN(*band.Max) || math.IsInf(*band.Max, 0)) {
+			return fmt.Errorf("band bounds must be finite")
+		}
+		if band.Min != nil && band.Max != nil && *band.Min >= *band.Max {
+			return fmt.Errorf("band min must be less than max")
+		}
+		if i > 0 && (c.Bands[i-1].Max == nil || band.Min == nil || *band.Min < *c.Bands[i-1].Max) {
+			return fmt.Errorf("bands must be ordered without overlaps")
 		}
 	}
 	if len(c.ColorScale) > 0 {
@@ -554,6 +598,9 @@ func (c *ChartSpec) Validate() error {
 	}
 	if c.Enrich != nil && (len(c.Enrich.Keys) == 0 || len(c.Enrich.Labels) == 0) {
 		return fmt.Errorf("enrich.keys and enrich.labels are required")
+	}
+	if e := c.Enrich; e != nil && ((e.Info == "") == (len(e.Sources) == 0)) {
+		return fmt.Errorf("enrich requires exactly one of info or sources")
 	}
 	for _, ref := range c.Families() {
 		if ref.Type != "" && !enumValid("FamilyRef.type", ref.Type) {

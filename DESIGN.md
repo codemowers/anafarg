@@ -4,7 +4,7 @@ Anafarg is a focused Grafana replacement for Prometheus metrics, configured thro
 
 The central abstraction is **Prometheus → discovered charts → stacked dashboard**. Discovery infers each metric family's type and its fixed chart. Building a dashboard means choosing discovered charts, labels and optional info enrichment, not writing PromQL or arranging a pixel grid.
 
-Status: the Go service implements cluster-scoped kinds, discovery, the typed compiler with selector enforcement, tenant scoping, incremental queries, the shared SVG/raster renderer, the browser UI and embed components, dashboard links (public and unlisted, cluster and namespace scoped), MJPEG, the framebuffer helper, classic and native histogram heatmaps, and the metric explorer. The following are planned and marked as such below:
+Status: the Go service implements cluster-scoped kinds, discovery, the typed compiler with selector enforcement, tenant scoping, incremental queries, the shared SVG/raster renderer (raster in `anafarg-fb`), the browser UI and embed components, dashboard links (public and unlisted, cluster and namespace scoped), the framebuffer helper, classic and native histogram heatmaps, and the metric explorer. The following are planned and marked as such below:
 
 - namespaced kinds
 - the alerts source
@@ -17,7 +17,7 @@ Status: the Go service implements cluster-scoped kinds, discovery, the typed com
 - **Configuration:** YAML is the source of truth. Kubernetes API validation, RBAC and GitOps manage configuration.
 - **Defaults:** standard metric semantics determine them. Overrides cover units, aggregation, grouping, thresholds, colors and a few visual options.
 - **Layout:** dashboards stack vertically. Charts declare their minimum width; rows wrap and distribute width proportionally by weight. Stack weights scale preferred heights.
-- **One renderer:** a single Go renderer draws every output, so a chart looks the same in a browser, a PNG, an MJPEG stream and on a framebuffer.
+- **One renderer:** a single Go renderer draws every output, so a chart looks the same in a browser and on a wall screen driven by `anafarg-fb`.
 - **Authentication:** OIDC with Kubernetes RBAC is the default. Dashboards are private; separate link resources publish them publicly or by unlisted URL. An installation can instead run anonymously.
 - **Pure Go:** no cgo or C libraries. The browser UI has no dependencies and no build step.
 
@@ -131,23 +131,7 @@ Per-node exporters are named by node. From Prometheus's own target metadata (no 
 
 Series names drop plumbing labels and labels that are constant across the panel. `instance` is hidden only when it maps one-to-one onto `node` or `pod` in the panel's series. Two exporters on one node keep their addresses, so series never become indistinguishable. Queries and joins still use `instance`; the explorer applies the same check, on live series, to its filters.
 
-### Rendering overrides and statistics
-
-`render` is optional: `auto` uses the inferred presentation; `line`, `area`, `table`, `state`, `heatmap` and `runtime` select compatible modes. `gauge` renders declared used/free-and-capacity meters as capacity arcs, with byte values formatted in binary units and declarative usage colors. `area` stacks the series. A histogram’s line/area mode shows observation rates per disjoint bucket; its table shows latest bucket rates. Runtime/state tables show latest epoch/state details. Gauge aggregates (`avg`, `min`, `max`, `sum`, `count`) operate across series with optional `by` grouping; they do not silently turn into time-window functions.
-
-Histograms support `view: mean` and `view: quantile` with `quantile: 0.95`. Means divide the rates of sums by rates of counts; quantiles use `histogram_quantile`. Classic buckets and native histograms are supported. When pooling series, `aggregate: {op: sum, by: [...]}` applies before the statistic, preserving `le` for classic quantiles, so averages are observation-weighted and quantiles are not averaged. Other aggregation operators and a second aggregation stage are rejected for these views. Both the explorer URL and generated YAML preserve rendering/statistic selections.
-
-### Histograms
-
-Classic bucket rates are aggregated `by (le)`. They are differenced into interval rates with a lower bound of zero and a labelled `+Inf` overflow band. Tiny negative differences from floating-point error are clamped, and the number of clamped samples is shown; material non-monotonicity is visible as a warning. Colors show observations per second on a square-root scale, with a legend ramp. Native histograms are queried as `sum(rate(metric[w]))`, so Prometheus reduces aggregated series to a common schema. Their bucket rates are decoded from the API's histogram samples and spliced incrementally like float samples. With one bucket layout across the range, the rows are the buckets themselves. If the schema changes within the range, the union of bucket boundaries forms the rows and each bucket's rate is spread over the rows it covers in proportion to log width, with an "approximate" warning. Beyond 48 rows, adjacent rows merge pairwise, which keeps the mass exact. Zero and negative buckets keep their own bounds. Quantile and density views are planned discovered variants.
-
-### States
-
-Numeric states decode through documented tables, for example cAdvisor `container_health_state`. One-hot states group series by entity (all labels except the state label) and take the active value at each sample. Zero active states render as `none` and several as `conflict`. Segments break at gaps longer than two steps or the rate window. Rows whose current or past state differs from the most common one sort first, so the failed Pod precedes forty Running ones.
-
-### Info enrichment
-
-Enrichment is a backend left join on declared keys. Every series and value is preserved. A key with conflicting payloads is ambiguous and left unenriched, and coverage is reported. Enrichment uses current metadata. Explorer suggestions that rank candidate info metrics and join keys remain planned.
+Rendering overrides, histogram statistics, state decoding and info enrichment are specified in [Metric visualization](docs/visualization.md).
 
 ## Authorization
 
@@ -226,87 +210,6 @@ Tokens are 16 Base58 characters (no 0, O, I or l) derived as an HMAC of the link
 
 Link routes expose only dashboard outputs, never standalone charts or the API. Responses are `no-store` and pages send `Referrer-Policy: no-referrer`. Link frames never share cache entries with logged-in viewers, because the strict matcher is part of the compiled expression and the scope key.
 
-## Rendering overrides and statistics
-
-`render` is optional: `auto` uses the inferred presentation; `line`, `area`, `table`, `state`, `heatmap` and `runtime` select compatible modes. `gauge` renders declared used/free-and-capacity meters as capacity arcs, with byte values formatted in binary units and declarative usage colors. `area` stacks the series. A histogram’s line/area mode shows observation rates per disjoint bucket; its table shows latest bucket rates. Runtime/state tables show latest epoch/state details. Gauge aggregates (`avg`, `min`, `max`, `sum`, `count`) operate across series with optional `by` grouping; they do not silently turn into time-window functions.
-
-Histograms support `view: mean` and `view: quantile` with `quantile: 0.95`. Means divide the rates of sums by rates of counts; quantiles use `histogram_quantile`. Classic buckets and native histograms are supported. When pooling series, `aggregate: {op: sum, by: [...]}` applies before the statistic, preserving `le` for classic quantiles, so averages are observation-weighted and quantiles are not averaged. Other aggregation operators and a second aggregation stage are rejected for these views. Both the explorer URL and generated YAML preserve rendering/statistic selections.
-
-### Histograms
-
-Classic bucket rates are aggregated `by (le)`. They are differenced into interval rates with a lower bound of zero and a labelled `+Inf` overflow band. Tiny negative differences from floating-point error are clamped, and the number of clamped samples is shown; material non-monotonicity is visible as a warning. Colors show observations per second on a square-root scale, with a legend ramp. Native histograms are queried as `sum(rate(metric[w]))`, so Prometheus reduces aggregated series to a common schema. Their bucket rates are decoded from the API's histogram samples and spliced incrementally like float samples. With one bucket layout across the range, the rows are the buckets themselves. If the schema changes within the range, the union of bucket boundaries forms the rows and each bucket's rate is spread over the rows it covers in proportion to log width, with an "approximate" warning. Beyond 48 rows, adjacent rows merge pairwise, which keeps the mass exact. Zero and negative buckets keep their own bounds. Quantile and density views are planned discovered variants.
-
-### States
-
-Numeric states decode through documented tables, for example cAdvisor `container_health_state`. One-hot states group series by entity (all labels except the state label) and take the active value at each sample. Zero active states render as `none` and several as `conflict`. Segments break at gaps longer than two steps or the rate window. Rows whose current or past state differs from the most common one sort first, so the failed Pod precedes forty Running ones.
-
-### Info enrichment
-
-Enrichment is a backend left join on declared keys. Every series and value is preserved. A key with conflicting payloads is ambiguous and left unenriched, and coverage is reported. Enrichment uses current metadata. Explorer suggestions that rank candidate info metrics and join keys remain planned.
-
-## Authorization
-
-### Modes
-
-`AUTH_MODE` mirrors Driftmower:
-
-| Mode | Identity | Reads |
-| --- | --- | --- |
-| `rbac` (default) | Verified OIDC, mapped exactly as kube-apiserver maps it (username/groups claims and prefixes; `system:` names rejected) | SubjectAccessReview for the viewer |
-| `oidc` | Any verified OIDC login | Everything |
-| `anonymous` | None, no identity provider | Everything |
-
-A failed verification is an error, never a fallback to anonymous. Dashboard links behave the same in every mode.
-
-Browsers use a backend-for-frontend session:
-
-- Authorization Code with PKCE and nonce
-- an AES-GCM sealed `__Host-` cookie, keyed from the client secret and therefore valid across replicas
-- tokens that never leave the backend
-
-In `rbac` mode the session expires with the ID token, so group changes apply on the next login. Embedders such as Driftmower send a bearer access token for Anafarg's audience. Optional `ALLOWED_CLIENT_IDS` restricts which clients may obtain one. `ALLOWED_ORIGINS` lists the origins that may call the API with CORS credentials.
-
-### Cluster kinds
-
-1. **View:** `get` on the ClusterDashboard, or on the ClusterChart for standalone embeds. The chart's `anafarg-viewer` ClusterRole grants it to `system:authenticated`; `resourceNames` can restrict it. A dashboard decides which metrics it exposes, so no monitor grant is needed.
-2. **Namespace scope:** every selector gets `namespace=~"|ns1|ns2"`, listing only namespaces where the viewer may `list pods`. Series without a namespace (node metrics, cluster-scoped objects) stay visible to every viewer. Cluster-wide `list pods` removes the matcher. The label is the Prometheus resource's `spec.enforcedNamespaceLabel`, or `namespace` when it is unset.
-3. **Discovery explorer and future namespaced kinds:** `get` on every monitor whose scrape pool produces a job.
-
-The namespace label is only trustworthy when the cluster guarantees where it comes from. Anafarg relies on Prometheus Operator and admission for that rather than on its own monitor annotations:
-
-- **`enforcedNamespaceLabel: namespace`** on the Prometheus makes the operator set `namespace=<monitor's namespace>` on every series of a monitor or rule outside `excludedFromEnforcement`. A tenant cannot publish series into another namespace. When it is unset, Anafarg still scopes by `namespace` but reports "namespace labels are not enforced" in the catalog warnings.
-- **Trusted namespaces** (`excludedFromEnforcement`) host the cluster-wide exporters: kube-state-metrics, kubelet, node-exporter, Driftmower. Their series carry the namespace they describe. Exporters whose own target labels would otherwise leak in (kube-state-metrics and kubelet with `honorLabels`, node-exporter from its kube-system Pods) drop `namespace`, `pod` and `container` target labels, so node and cluster series have no namespace.
-- **A default scrape class** renames jobs of monitors outside the trusted namespaces to `<namespace>/<job>`, so they cannot pose as a platform job such as `kube-state-metrics`; Anafarg's exact `job` matchers then name the real exporter.
-- **Admission** (`monitor-namespace-integrity` in `../kube`) stops monitors outside the trusted namespaces from undoing that: no `honorLabels`, no `scrapeClass`, no relabeling or rule label that writes `job`, `namespace`, `cluster` or `region`, no `labelmap`, no cross-namespace `namespaceSelector`, no Probe `jobName`, no ScrapeConfig, and no credential files.
-
-Scope is computed per identity:
-
-- one SubjectAccessReview for cluster-wide `list pods`
-- otherwise one review per namespace, run in parallel, over a namespace informer
-
-Results are cached for at most 15 seconds. Authorizer errors deny with "unavailable", never falling back to the service identity.
-
-### Enforcement
-
-Every compiled expression is parsed with the Prometheus PromQL parser before it is sent. Every vector selector must carry:
-
-- exactly one `job` matcher, which is an equality on a discovered job
-- in `rbac` mode, exactly the viewer's namespace matcher
-
-Further matchers on the namespace label are allowed because they only narrow. Since the leaves are scoped, aggregation, arithmetic, joins and subqueries cannot widen what is read. This is prom-label-proxy's principle applied per selector, at one enforcement point for every chart shape. Label-value lookups use the same checked selectors.
-
-Ingestion integrity comes from the Prometheus resource and admission described above.
-
-### Public and unlisted dashboards
-
-| Mode | Route | Identity for tenant series |
-| --- | --- | --- |
-| `authenticated` (default) | `/dashboards/NAME`, `/api/v1/dashboards/NAME/…` | The viewer |
-| `public` | `/public/NAME/` | None: the dashboard reads unfiltered |
-| `unlisted` | `/d/TOKEN/` | None: the dashboard reads unfiltered |
-
-Unlisted tokens come from `access.tokenSecretRef`. Anafarg may read Secrets only in its own namespace. Tokens shorter than 32 characters are rejected, and comparison is constant-time. Deleting or replacing the Secret revokes the link within the 30-second Secret cache. Public and unlisted routes expose only dashboard outputs, never standalone charts or the API. Responses are `no-store` and pages send `Referrer-Policy: no-referrer`. Only administrators create cluster kinds and they choose both the queries and the publication, so a public or unlisted ClusterDashboard is not namespace-filtered: it exposes exactly what it shows. Namespaced kinds will need a publishing identity and a separate `publish` permission.
-
 ## Rendering
 
 ```mermaid
@@ -315,9 +218,8 @@ flowchart LR
   Engine --> Frames[Frames JSON]
   Frames --> Scene[Go renderer: layout, axes, marks]
   Scene --> SVG[SVG: browser, embeds, render.svg]
-  Scene --> Raster[Pure-Go raster]
-  Raster --> PNG[PNG]
-  Raster --> MJPEG[MJPEG]
+  Scene --> Raster[Pure-Go raster in anafarg-fb]
+  Raster --> Screens[framebuffer, Wayland, MJPEG/PNG/VLC network screens]
   Frames --> FB[anafarg-fb: same renderer → /dev/fbN]
 ```
 
@@ -333,7 +235,7 @@ Design choices for readability:
 - Single-series charts show the latest value in the header; multi-series charts list it per legend entry.
 - Unstacked single series get a faint area fill. Stacked areas are translucent with a crisp top line.
 - Gaps break lines; thresholds are dashed.
-- A panel whose queries match no series on this Prometheus (spinning disks on a cluster without any) collapses to its title line with "no matching series", in the browser, PNG, MJPEG and the framebuffer helper alike. A layout line shrinks only when all its panels collapsed, and `scroll: false` dashboards give the freed space to the other lines. One set of ClusterCharts and ClusterDashboards can thus be applied to every cluster.
+- A panel whose queries match no series on this Prometheus (spinning disks on a cluster without any) collapses to its title line with "no matching series", in the browser and the framebuffer helper alike. A layout line shrinks only when all its panels collapsed, and `scroll: false` dashboards give the freed space to the other lines. One set of ClusterCharts and ClusterDashboards can thus be applied to every cluster.
 - The heatmap merges equal adjacent cells, which keeps the SVG small.
 - Errors render inside the panel with a reason: "No access", "Prometheus unavailable", "Too much data", "Not in this cluster" or "Choose a value".
 
@@ -352,9 +254,9 @@ stack:
   - {chartRef: node-memory, weight: 2}
 ```
 
-A dashboard with `scroll: false` fills the screen instead of scrolling: every line's height is multiplied by the same factor so the layout ends exactly at the bottom of the viewport or frame, while widths, gaps, headings and text size stay unchanged. The browser re-fits on resize, and PNG/MJPEG with `height=`, the legacy page and `anafarg-fb` use the same fill layout. This suits wall displays.
+A dashboard with `scroll: false` fills the screen instead of scrolling: every line's height is multiplied by the same factor so the layout ends exactly at the bottom of the viewport or frame, while widths, gaps, headings and text size stay unchanged. The browser re-fits on resize, and `anafarg-fb` uses the same fill layout for local and network screens. This suits wall displays.
 
-For scrolling dashboards, fixed-size frames (`height=` on PNG/MJPEG, the framebuffer) are fitted: the dashboard is laid out on a wider virtual canvas and scaled down uniformly, never below half size so text stays readable, and cropped only beyond that.
+For scrolling dashboards, `anafarg-fb` screens (framebuffer, Wayland and network screens) are paginated by `internal/render`; the browser keeps its flexbox layout and scrolls. A dashboard that fits, possibly laid out on a wider virtual canvas and scaled down uniformly to at most 75%, is one page. A taller one is split at full size into screen-sized pages: a section (a heading and the lines below it) that fits on a page is never split, a longer section fills the current page and continues on the next, split between lines with its heading kept on its first line, and a single line taller than a page is squeezed onto its own. The header shows "2/7", and pages take turns with the helper's other views.
 
 ### Browser
 
@@ -386,36 +288,23 @@ A refresh at 15 s on a one-hour view therefore costs 3–5 points per series ins
 
 The cache key is the exact compiled expression, which already embeds the viewer's tenant matcher, plus the source, step and span. Only viewers with the same scope share entries, and authorization runs before every evaluation. Instant queries cache per resolution. Limits reject excess series (2000) or points (11000) with a visible error rather than truncating silently. On an upstream failure, a panel serves its last good frame marked stale. Idle entries are swept after 15 minutes.
 
-## Legacy displays and the framebuffer
+## Old clients and the framebuffer
 
-Firefox 3.5 on Windows XP supports SVG, Canvas, Ogg Theora and `multipart/x-mixed-replace` images, but only TLS 1.0. Anafarg serves three tiers from the same URL:
-
-1. **`/public/NAMESPACE/NAME/` and `/d/TOKEN/`:** the modern app via `<script type="module">`. Browsers without modules run the ES3 `nomodule` script instead. It shows the dashboard PNG sized to the window and swaps in the next image only after it loads, so failures keep the last image.
-2. **`…/legacy`:** HTML 4 with one PNG and a meta refresh, or `?stream=mjpeg` for a continuous MJPEG image that Firefox 3.5 shows natively.
-3. **Outputs:** `…/dashboard.png|jpg|svg|json` and `…/stream.mjpeg`.
-
-The main listener keeps a modern TLS policy at the Ingress. An optional display-only listener (`display.enabled`) serves only these routes and `/healthz`. It has its own Service and a TLS mode chosen in Helm:
-
-- `none`: plain HTTP for trusted display networks
-- `legacy`: TLS 1.0+ with ECDHE/RSA CBC suites
-- `modern`
-
-MJPEG re-resolves the link and its dashboard on every frame (default interval 5 s or the dashboard's), so revocation ends a stream within one interval. Streams are capped per replica.
-
-Planned: MPEG-TS (MPEG-2/H.264) for mpv/VLC and Ogg Theora for Firefox 3.5 `<video>`, encoded by an isolated worker from the same frames.
+The server serves browsers only: `/public/NAMESPACE/NAME/` and `/d/TOKEN/` load the modern app via `<script type="module">`, and `…/dashboard.json|svg` are the link's data and a standalone SVG. It renders no PNG, JPEG or MJPEG and has no TLS 1.0 listener. Clients that cannot run the app (Firefox 3.5 or Internet Explorer on Windows XP, old smart TVs, VLC, mpv) connect to an `anafarg-fb` on their LAN, which renders for them (network screens below).
 
 `anafarg-fb` is a static Go binary (amd64, arm64, armv7) for Linux framebuffers:
 
 - **Input:** it fetches `dashboard.json` from a public or unlisted link and renders locally at the framebuffer's resolution.
 - **Density:** layout is in CSS-like pixels, rasterized at the display's density, about DPI ÷ 45 in quarter steps and at least 2, so text is twice a browser's size for reading from a distance (`-scale` overrides). Under Wayland, DPI comes from the `wl_output` physical size and mode of the monitor showing the window, at least the compositor's integer scale, and buffers use `set_buffer_scale` so text stays sharp. On a framebuffer, DPI comes from the connected monitor's EDID.
-- **Output:** on a console, the Linux framebuffer: geometry comes from sysfs, and pixels are written as BGRA, RGBA or RGB565 with plain writes, so it needs neither ioctl nor cgo. Under Wayland, an xdg-shell window with shared-memory buffers in pure Go: fullscreen by default, borderless when windowed, resized frames redrawn immediately, F toggles fullscreen and Esc quits. Planned: an X11 output through pure-Go `xgb` for X sessions.
+- **Output:** on a console, the Linux framebuffer: geometry comes from sysfs, and pixels are written as BGRA, RGBA or RGB565 with plain writes, so it needs neither ioctl nor cgo. Under Wayland, an xdg-shell window with shared-memory buffers in pure Go: fullscreen by default, borderless when windowed, resized frames redrawn immediately, F toggles fullscreen and Esc quits. Moving the pointer shows an exit button in the top-right corner of the screen under it for three seconds; clicking it quits like Esc. Local screens stay on (`-keep-awake`, default): each Wayland window carries an `idle-inhibit-unstable-v1` inhibitor (GNOME, KDE and wlroots honour it; `gnome-session-inhibit` is the fallback), and on a framebuffer console blanking and powerdown are switched off. With `-output none` the helper is a pure proxy for network screens and blocks nothing. Planned: an X11 output through pure-Go `xgb` for X sessions.
 - **Selection:** `-var label=value` binds variables (`-list-vars` prints them with their values) and `-range` sets the span. `-url` takes display URLs or, on an anonymous installation, ordinary `/dashboards/NAME?var-…` links whose variables apply to that dashboard only.
-- **Rotation:** several `-url` values rotate, each shown for `-cycle` (default 1m) with a thin progress bar along the bottom counting down to the next. The bar is drawn over the last rendered frame, so it does not re-render the dashboard.
+- **Rotation:** views rotate: each `-url`'s dashboard, or each page of one taller than the screen. With several screens (monitors and network screens of one helper, in name order), a dashboard with at least as many pages as screens shows its pages side by side and fills its last turn with its first pages again; smaller dashboards share turns whole. Page counts use the first screen's size, so all screens agree. Each is shown for `-cycle` (default 30s, one Prometheus step at the default resolution) with a thin progress bar along the bottom counting down to the next. The bar is drawn over the last rendered frame, so it does not re-render the dashboard.
 - **Sliding:** `-slide N` redraws N times per second with every time axis shifted by the time since the last fetch, so charts drift left continuously instead of jumping on each refresh. Offline views stay frozen.
 - **When Anafarg is unreachable:** it keeps the last view with the time axis frozen and shows "Offline since 14:02 · showing data from 14:01".
 - **When the link is revoked:** it says "Display link revoked".
 - **After a reboot:** it starts from the last frames cached on disk, marked cached.
-- **Without a framebuffer:** `-png` renders once to a file.
+- **Without a framebuffer:** `-png` renders once to a file; with `-height`, `-page N` picks the page.
+- **Network screens:** `-listen :8792` makes the helper a LAN gateway for clients that cannot run the web app. Each connection is one more screen in the same rotation, drawn by the helper at the client's size: `/` is an HTML 4 page that sends its window size and shows MJPEG, or in Internet Explorer a PNG reloaded every 3 s; `/screen.mjpeg`, `/screen.png` and `/screen.mkv` (PNG frames in Matroska for VLC) take `?size=WIDTHxHEIGHT`, `?scale=` and `?name=`. A name keeps a screen's place across reconnects; the page stores one in a cookie and forwards arrow and digit keys to `/key`. `-size` is the default size, and `-output none` runs only network screens.
 
 ## Metric explorer
 
@@ -447,12 +336,9 @@ One Go service (`cmd/anafarg`) contains:
 - dynamic informers for the cluster kinds, a namespace informer and the monitor lister
 - discovery per Prometheus, cached for 5 minutes and refreshed in the background while the old catalog keeps serving
 - the compiler, engine and renderer
-- HTTP, auth and the display listener
+- HTTP and auth
 
 There is no database or broker. Replicas are independent, and session cookies work across them.
-
-
-Local development uses `-resources dir1,dir2` (Anafarg resource YAML; links need `metadata.uid` and `-link-key-file` for unlisted URLs) and `-prometheus monitoring/prometheus=http://127.0.0.1:19090` without Kubernetes.
 
 The ServiceAccount may:
 
@@ -492,80 +378,12 @@ Automated tests cover:
 - **Rendering inputs:** the layout weights example above, unit formatting, classic heatmap differencing, native histogram decoding/rebinning/merging and stable `colorBy` colors.
 - **Auth:** claim mapping.
 - **Compiler:** strict link scopes: exact matchers, forbidden families, unknown labels failing closed.
-- **Server:** both link kinds and access modes on both listeners, rotation, "Not shareable", pinned variables, forbidden charts never reaching Prometheus, and the explorer endpoints against a fake Prometheus, checking that every query reaching it carries job scope.
+- **Server:** both link kinds and access modes, rotation, "Not shareable", pinned variables, forbidden charts never reaching Prometheus, and the explorer endpoints against a fake Prometheus, checking that every query reaching it carries job scope.
 
 Every bundled and example chart is evaluated against a live Prometheus.
 
 Before production:
 
-- test Firefox 3.5 and the chosen players on the real devices
-- benchmark 12 charts × 50 viewers and MJPEG at 1280×720
-- run the authorization matrix against a real API server, including revocation during a stream and a viewer with partial namespace grants
-
-Dashboard plot clicks add shared time markers to every time-dimensional panel.
-Up to five markers remain, each with a consistent color across the dashboard;
-adding a sixth removes the oldest. Clicking within eight screen pixels of an
-existing marker removes it instead of adding another. Escape or the navbar’s
-clear button removes all markers. Markers survive refreshes and resize with
-the plots; dragging still selects a time interval and enters vertical triage.
-
-Dashboard chart titles, legends, overflow counts and the detail link open an expanded panel using the same dashboard-authorized endpoint and selected range/end/variables. Plot clicks retain time-marker behavior. Detail views expand the chart layout to show compactly omitted entities, with a filter above the charts; configured query limits remain visible. They do not append a duplicate data table. Standalone charts use the same detail layout. The cluster resource dashboard includes MinIO bucket bytes with `max by (bucket)` aggregation to deduplicate replicated reports before stacking.
-
-Chart details automatically split enriched time series using stable resource identities (disk model + serial, then bucket, node, pod and other meaningful dimensions); the split selector offers every surviving label, a combined view and the inferred default. The chosen split and the filter above the charts are shareable URL state. Filters and splits only narrow an already authorized normalized frame. Details do not repeat the rendered values as a trailing HTML table; multi-column meter views split by a parent node or namespace, while single-column gauges remain together for comparison. Detail groups use subsection headings and hide the dashboard instant bars.
-
-The `read`/`receive` and `write`/`transmit` roles assign stable cold and warm entity shades. The cluster network and disk throughput/IOPS views use cold reads/receive and warm writes/transmit, stacked history above zero and mirrored below. `snapshot: {by: [node]}` adds proportional mirrored bars below the history from the latest finite rate samples at the same chart step; both directions and all nodes use a common zero-based magnitude scale, with values labelled in bytes/s or IOPS. Missing/stale samples never become cumulative-counter values. Runtime blocks use bright green/yellow/orange/red backgrounds and contrasting duration labels. Heatmaps paint only cells with positive observations; zero or absent cells have no background tint, and classic bucket differences require both adjacent cumulative bucket samples. The authenticated UI starts login automatically while link views remain directly accessible.
-
-Directional dashboard history pools the entity series into one summed receive/read history and one summed transmit/write history. Raw entity lines remain available for per-node snapshots and configurable detail splits. Snapshot rows put the node and both latest rates on one baseline, with cold read/receive bars to the left and warm write/transmit bars to the right, using the same scale. There is no horizontal divider between history and snapshot. Details show labelled subsections without instant bars or trailing tables.
-
-When a Prometheus external URL is configured for the chart source, chart details offer links opening the compiled, authorized queries and enrichment query in a new Prometheus tab, carrying the chart range and end.
-
-All state and runtime bars use shared compact duration labels when the visible block has enough room: state duration starts at the observed phase transition, while runtime duration starts at its boot/process timestamp. Stacks order series by absolute variation per elapsed time, putting the steadiest layers nearest zero on each mirrored side without changing values or assigned colors. Series may declare `fill: true` to shade usage down to zero while reference requests/limits remain overlaid lines; CPU/memory/PV resource views use blue usage, green requests and red limits. CPU throttling stacks the nonzero container ratios and leaves the summed axis unconstrained by 100%.
-
-Node/cluster memory composition uses node-exporter: non-cache usage is `MemTotal - MemFree - Cached - Buffers - SReclaimable`; the yellow cache/buffers layer sums `Cached + Buffers + SReclaimable`. Thus the filled total is `MemTotal - MemFree`, with no overlap. The `cache` role puts its layer above usage before the within-layer variability ordering. Gray reference lines indicate hardware CPU/RAM capacity. Stacked per-node views sum reference values across the displayed nodes; details rebuild references within each group. Sum/difference combines accept 2–8 operands, while ratios remain binary.
-
-The memory-by-node comparison stacks only the summed container working sets for each node (`container_memory_working_set_bytes`, excluding empty/POD containers), without a second cache layer. Host cache composition remains on the cluster memory summary. CPU and memory summaries overlay explicit red Pod resource-limit totals, with Running/Pending filtering, alongside green requests and gray hardware capacity.
-
-CPU/memory resource charts declare `referenceView: adaptive` and declare request/limit/capacity roles for reference series. Their main scale follows actual usage (including displayed cache). A reference line appears in history once the usage peak reaches 70% of that reference's maximum over the selected range; otherwise it cannot expand the usage axis. Current reference values and usage percentages remain visible on a compact reference rail. `strip` always keeps references off the plot, while `overlay` retains the original scaling. Legends omit shared label values, including configured legend labels and identities already named by a detail subsection; full labels remain available for tooltips and grouping.
-
-Legend compaction also removes common role tokens across the usage series (for example, repeated `used` or `working set` prefixes), while preserving differing roles such as read/write and used/cache.
-
-Automatic series naming hides IP scrape addresses behind stable pod/node identities even when addresses change across restarts, provided the exporter port stays the same for that entity. Endpoint/service/replica and rollout-hash labels are presentation plumbing; low-level container/UID/image labels are hidden when a pod identity exists. Explicit YAML legend/column choices can still select raw labels. One-hot state timelines key rows by stable resource identity rather than hidden scrape plumbing, stitching restart histories while preserving namespace, pod and domain labels. Equal overlapping states coalesce; disagreeing states remain a conflict. The newest raw labels stay available on the row for inspection. Numeric time series are not merged by presentation filtering.
-
-The synthetic Others series has its own detail subsection named `Others` when splitting by a resource label; its lack of a single pod/node label is not reported as an unavailable resource.
-
-State labels have built-in semantic colors without chart YAML: idle/unknown/none are gray; success/succeeded/completed and healthy states green; failed/error and unhealthy states red; pending/starting/throttled yellow/orange; scraping/processing/syncing blue. Matching ignores case, spaces, underscores and hyphens. Explicit chart colors override defaults; unrecognized labels keep stable hashed colors. Chart and explorer detail controls stay in one horizontally scrollable row. Dashboard/chart and explorer/job/metric breadcrumbs live in the top navbar.
-
-Time markers are stored in browser localStorage, scoped by Anafarg origin, with up to five timestamp/color pairs. Dashboards, chart details, explorer listings/details and other open tabs share updates; reloads and navigation preserve markers. Clicking a marker removes it, and the clear control or Escape on a chart removes all. Storage-disabled browsers retain markers in memory for the current page.
-
-State-chart details default to one shared grid containing all entity rows on the same time axis, rather than automatically making a separate chart per pod or registry. Explicit label splitting remains available.
-
-State-chart details can filter rows by an entity label/value, by any state observed in the selected range, or by latest state. Filtering preserves the chosen rows' full history on the shared grid. Filter choices are shareable URL state and operate only on already authorized frames. Plain YAML is linted for two-space block style by `cmd/anafarg-yaml`; `make fmt-yaml` fixes it, and Skaffold checks both before builds and before deployments (including cached images).
-
-The navbar offers local time or UTC for all chart views. The browser stores the mode in localStorage and sends its IANA timezone (or UTC) with render requests. Axes, tooltip timestamps, runtime timestamps and selected dashboard intervals follow the same choice, while elapsed durations and stored marker instants remain unchanged. Changing the mode refreshes visible charts and synchronizes the preference across tabs.
-
-Roles are the only semantic series classification. Reference membership, direction, cache layer and default styling are resolved from roles; dashed/fill/color are independent visual overrides. Sources and synthetic Others series carry explicit identifiers, never inferred by splitting display names or keys. Frames own normalized label maps and expose shared raw samples plus lightweight display/group references. Identity and display label policies are separate. Structural CRDs and browser capabilities are generated from Go definitions. Git manifests must be adapted to the current schema; no backward compatibility or automatic migration is provided. The maintained dashboards are under `chart/files/`; the examples and Compose demonstration have been removed.
-
-Optional `details.splitBy` overrides automatic detail grouping; an empty list keeps a combined view. `referenceRevealAt` overrides the adaptive reference threshold, defaulting to 0.7. These declare chart intent while inference algorithms, semantic state colors and geometry remain in Go; browser interaction preferences stay in local storage.
-
-
-### Empty charts and last sample lookup
-
-Empty charts stay expanded with "No samples for this window". No chart-spec
-setting is required. A bounded lookup finds the last finite chart-query result
-and displays its absolute timestamp and age in the same empty box. The selected
-window remains unchanged and older samples are never rendered.
-
-The lookback is 24h, capped by installation MaxRange. A sparse wide subquery
-uses about 288 evaluation times, followed by a 15s refinement around the newest
-result found. Short activity between sparse steps can be missed; a lookup that
-finds nothing reports only its search bound. It has a 20s deadline and normal
-engine limits, with at most 50,000 returned samples per query. All-jobs charts
-keep the empty message without running the last-sample lookup.
-
-Frame `noData` records the selected start/end, lookup bound and last available
-chart-result timestamp. Shared SVG/raster rendering shows the empty message and
-last-sample details; the web component preserves expanded empty states. Missing
-required jobs remain visible in dashboard availability. Authorization precedes
-cache access; exact scoped selectors and selected labels are preserved. Query
-failures and partial responses never become absence claims. Catalog augmentation
-for retained families is request-local and never changes global discovery.
+- test Firefox 3.5, IE on XP and VLC against `anafarg-fb` network screens on the real devices
+- benchmark 12 charts × 50 viewers
+- run the authorization matrix against a real API server, including a viewer with partial namespace grants

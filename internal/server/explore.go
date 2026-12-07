@@ -115,6 +115,7 @@ func (s *Server) exploreChart(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	name := q.Get("family")
 	spec := &v1alpha1.ChartSpec{Metric: &v1alpha1.FamilyRef{Job: t.job.Name, Name: name}, View: q.Get("view"), Render: q.Get("render")}
+	spec.TimeAxis = q.Get("time-axis")
 	if spec.Render == "duration" {
 		raw := q.Get("duration-values")
 		if raw == "" {

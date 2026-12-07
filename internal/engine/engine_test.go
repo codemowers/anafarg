@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"math"
 	"reflect"
 	"testing"
@@ -40,6 +42,73 @@ func (f *fakeProm) QueryRange(_ context.Context, _ string, start, end time.Time,
 
 func (f *fakeProm) Query(context.Context, string, time.Time) ([]prom.Series, []string, error) {
 	return nil, nil, nil
+}
+
+type canceledInstantProm struct {
+	fakeProm
+	started chan struct{}
+	calls   int
+}
+
+func (q *canceledInstantProm) Query(ctx context.Context, _ string, at time.Time) ([]prom.Series, []string, error) {
+	q.calls++
+	if q.calls == 1 {
+		close(q.started)
+		<-ctx.Done()
+		return nil, nil, fmt.Errorf("prometheus is unreachable: %w", ctx.Err())
+	}
+	return []prom.Series{{Labels: prom.Labels{"name": "Kitchen"}, Points: []prom.Point{{T: at.UnixMilli(), V: 1}}}}, nil, nil
+}
+
+func TestCanceledInstantDoesNotPoisonSharedLookup(t *testing.T) {
+	e := New(Limits{})
+	q := &canceledInstantProm{started: make(chan struct{})}
+	at := time.Unix(1_700_000_000, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	first := make(chan error, 1)
+	go func() {
+		_, _, err := e.Instant(ctx, "p", q, "device_info", at, time.Minute)
+		first <- err
+	}()
+	<-q.started
+	// Another panel requests the same enrichment while the first is running.
+	type result struct {
+		series []prom.Series
+		err    error
+	}
+	second := make(chan result, 1)
+	go func() {
+		series, _, err := e.Instant(context.Background(), "p", q, "device_info", at, time.Minute)
+		second <- result{series, err}
+	}()
+	cancel()
+	if err := <-first; !errors.Is(err, context.Canceled) {
+		t.Fatalf("first request: %v", err)
+	}
+	r := <-second
+	if r.err != nil || len(r.series) != 1 {
+		t.Fatalf("healthy panel inherited canceled query: %+v", r)
+	}
+	if _, _, err := e.Instant(context.Background(), "p", q, "device_info", at, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if q.calls != 2 {
+		t.Fatalf("successful retry should be cached, got %d upstream calls", q.calls)
+	}
+}
+
+func TestInstantCachesEmptySuccess(t *testing.T) {
+	e := New(Limits{})
+	for i := 0; i < 2; i++ {
+		if _, _, err := e.Instant(context.Background(), "p", &fakeProm{}, "empty", time.Unix(100, 0), time.Minute); err != nil {
+			t.Fatal(err)
+		}
+	}
+	full, _, hits, _ := e.Stats.Snapshot()
+	if full != 1 || hits != 1 {
+		t.Fatalf("empty result not cached: full=%d hits=%d", full, hits)
+	}
 }
 
 func TestIncrementalEqualsFull(t *testing.T) {

@@ -19,6 +19,12 @@ func drawTimeAxis(c Canvas, start, end int64, x, y, w, h float64, o Options) {
 		tx := timeX(tk, start, end, x, w)
 		c.Rect(tx, y, 1, h, WithAlpha(t.Grid, 0.7), 0)
 		label := units.TimeLabel(tk, step, o.loc())
+		if o.RelativeTime {
+			label = units.Duration(float64(end-tk)/1000) + " ago"
+			if tk == end {
+				label = "now"
+			}
+		}
 		lw := Measure(label, labelSize, Regular)
 		if tx-lw/2 < x-4 || tx+lw/2 > x+w+4 {
 			continue

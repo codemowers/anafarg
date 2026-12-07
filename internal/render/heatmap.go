@@ -38,6 +38,11 @@ func drawHeatmap(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geome
 	if o.Aligned {
 		labelW = triageGutter(w)
 	}
+	lowerLabel := units.Format(hm.Lower, hm.BoundUnit, false)
+	if hm.Underflow {
+		lowerLabel = "−∞"
+		labelW = math.Max(labelW, Measure(lowerLabel, labelSize, Regular))
+	}
 	plotX, plotTop := x, y+4
 	plotW, plotH := w-labelW-8, h-22-22
 	if o.Aligned {
@@ -50,6 +55,33 @@ func drawHeatmap(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geome
 		step = 60000
 	}
 	cellW := float64(step) / float64(fr.End-fr.Start) * plotW
+	valueY := func(v float64) float64 {
+		if math.IsInf(v, -1) {
+			return plotTop + plotH
+		}
+		if math.IsInf(v, 1) {
+			return plotTop
+		}
+		for i, upper := range hm.Bounds {
+			if v <= upper {
+				lower := hm.Lower
+				if i > 0 {
+					lower = hm.Bounds[i-1]
+				}
+				fraction := 0.0
+				if upper > lower {
+					fraction = math.Max(0, math.Min(1, (v-lower)/(upper-lower)))
+				}
+				if i == 0 && hm.Underflow {
+					fraction = 1
+				}
+				return plotTop + plotH - (float64(i)+fraction)*rowH
+			}
+		}
+		return plotTop + float64(0)
+	}
+	// Empty and missing cells stay white in either theme.
+	c.Rect(plotX, plotTop, plotW, plotH, "#ffffff", 0)
 	const levels = 32
 	c.Clip(plotX, plotTop, plotW, plotH)
 	for b := 0; b < nb; b++ {
@@ -59,7 +91,7 @@ func drawHeatmap(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geome
 		var runEnd float64
 		flush := func() {
 			if runLevel > 0 {
-				c.Rect(runStart, ry, runEnd-runStart, rowH, t.HeatColor(float64(runLevel)/levels), 0)
+				c.Rect(runStart, ry, runEnd-runStart, rowH, Light.HeatColor(float64(runLevel)/levels), 0)
 			}
 			runLevel = -1
 		}
@@ -80,13 +112,15 @@ func drawHeatmap(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geome
 		flush()
 	}
 	c.Unclip()
+	drawValueBands(c, fr.Bands, plotX+plotW+2, plotTop, 3, plotH, valueY, 1)
+
 	// Label bucket boundaries: the lower edge is the first lower bound,
 	// each row's upper edge its upper bound.
 	every := int(math.Ceil(math.Max(32/rowH, float64(nb)/8)))
 	if every < 1 {
 		every = 1
 	}
-	c.Text(plotX+plotW+8, plotTop+plotH+3.5, units.Format(hm.Lower, hm.BoundUnit, false), labelSize, t.Muted, Start, Regular)
+	c.Text(plotX+plotW+8, plotTop+plotH+3.5, lowerLabel, labelSize, t.Muted, Start, Regular)
 	for b := every - 1; b < nb-1; b += every {
 		ry := plotTop + plotH - float64(b+1)*rowH
 		if plotTop+plotH-ry < 12 || ry-plotTop < 16 {
@@ -103,7 +137,7 @@ func drawHeatmap(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geome
 	c.Text(x, sy, "observations/s", 11, t.Muted, Start, Regular)
 	rx := x + Measure("observations/s", 11, Regular) + 10
 	for i := 0; i < 40; i++ {
-		c.Rect(rx+float64(i)*2.5, sy-8, 2.6, 8, t.HeatColor(float64(i)/39), 0)
+		c.Rect(rx+float64(i)*2.5, sy-8, 2.6, 8, Light.HeatColor(float64(i)/39), 0)
 	}
 	c.Text(rx+106, sy, units.Format(maxRate, "", true), 11, t.Text, Start, Medium)
 	return Geometry{X: plotX, Y: plotTop, W: plotW, H: plotH, Start: fr.Start, End: fr.End}

@@ -51,10 +51,6 @@ spec:
           ports:
             - name: http
               containerPort: 8787
-            {{- if .Values.display.enabled }}
-            - name: display
-              containerPort: 8789
-            {{- end }}
           env:
             - name: AUTH_MODE
               value: {{ $mode | quote }}
@@ -73,12 +69,6 @@ spec:
             {{- with .Values.timezone }}
             - name: TIMEZONE
               value: {{ . | quote }}
-            {{- end }}
-            {{- if .Values.display.enabled }}
-            - name: DISPLAY_LISTEN
-              value: ":8789"
-            - name: DISPLAY_TLS_MODE
-              value: {{ .Values.display.tls.mode | quote }}
             {{- end }}
             {{- if .Values.oidc.enabled }}
             {{- if .Values.oidc.passmower.enabled }}
@@ -135,11 +125,6 @@ spec:
             - name: link-key
               mountPath: /link-key
               readOnly: true
-            {{- if and .Values.display.enabled (ne .Values.display.tls.mode "none") }}
-            - name: display-tls
-              mountPath: /tls
-              readOnly: true
-            {{- end }}
           startupProbe:
             httpGet:
               path: /healthz
@@ -164,8 +149,3 @@ spec:
         - name: link-key
           secret:
             secretName: {{ include "anafarg.name" . }}-link-key
-        {{- if and .Values.display.enabled (ne .Values.display.tls.mode "none") }}
-        - name: display-tls
-          secret:
-            secretName: {{ required "display.tls.secretName is required for TLS" .Values.display.tls.secretName }}
-        {{- end }}

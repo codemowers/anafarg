@@ -42,12 +42,16 @@ An epoch-age line uses `timestamp(metric) - metric`, so repeated query evaluatio
 
 Implementation: [compiler](../internal/compile/compile.go), [Go units](../internal/units/units.go), [browser units](../ui/embed.js).
 
+Horizontal time axes default to clock timestamps. `timeAxis: relative` renders
+elapsed labels relative to the selected window's end, such as “2h ago”; hover
+continues to show exact timestamps. Explore exposes this as **Time labels** and
+preserves it in its URL and YAML export.
+
 ## Gauge value durations
 
-An ordinary gauge can use `render: duration` with `duration.values`, a list of exact numeric `value`, human-readable `label` and optional `color` mappings. Each mapped value renders contiguous observed intervals with elapsed-duration labels, using the shared state-interval renderer. Unmapped, missing and nonfinite samples break intervals; no interval bridges a missing query step. Durations start at the first matching sample in the selected window, rather than claiming the underlying condition started then. Multiple mappings show transitions in one entity lane; a single mapping isolates one value. This does not change gauge inference, ingestion or PromQL, and does not apply to counters, histograms or timestamp ages.
+An ordinary gauge, or an untyped scalar with an explicit value mapping, can use `render: duration` with `duration.values`, a list of exact numeric `value`, human-readable `label` and optional `color` mappings. Each mapped value renders contiguous observed intervals with elapsed-duration labels, using the shared state-interval renderer. Unmapped, missing and nonfinite samples break intervals; no interval bridges a missing query step. Durations start at the first matching sample in the selected window, rather than claiming the underlying condition started then. Multiple mappings show transitions in one entity lane; a single mapping isolates one value. This does not change gauge inference, ingestion or PromQL, and does not apply to counters, histograms or timestamp ages.
 
 The bundled target history maps `up = 1` to green **Up** intervals and `up = 0` to red **Down** intervals, with currently down targets first. It keeps all returned target lanes rather than selecting the twelve highest values. Explore offers **Value durations** and comma-separated **Match values**, preserved in its URL and YAML export. Chart details may stack numeric series by `job`, including sources spanning all jobs; job stays an exact authorization boundary on each query leaf.
-
 
 ## Histogram distributions and statistics
 
@@ -168,15 +172,17 @@ Context variables from an embedding host use the same bindings as dashboard vari
 
 Implementation: [dashboard evaluation](../internal/server/eval.go), [availability](../internal/server/dashboard_availability.go), [detail grouping](../internal/server/details.go), [label policy](../internal/labelpolicy/policy.go).
 
-## Empty windows and failures
-
-### Alert rule inventory
+## Alerts
 
 The bundled Alerts dashboard aggregates state timelines by `alertname` within each severity; firing takes precedence over pending when instances are in both states. Active-duration bars use the earliest active timestamp per alert name. The browser adds a current rule inventory below the overview, grouped by alert name and including inactive rules from Prometheus's `/api/v1/rules`. Below the dashboard, the browser lists alert names in Explore's plain list style: firing, then pending, with inactive names folded. Each row shows the name, firing and pending instance counts, the longest active duration, severity, the summary annotation with template placeholders elided, and missing inputs or evaluation errors. Critical names come first within each state. Search matches names, summaries, severities and active-instance label values; state and check filters narrow the list. Search and filters persist in the URL. Namespace-scoped viewers, who are refused the inventory, see no inventory section. Selecting a name opens an alert page in Explore's layout: a sidebar with the same search and filters and every alert name grouped by state, and a main view with the name, state and severities, summary and description, the rule and its input samples, and finally the active instances. Sidebar navigation keeps the sidebar and records history. The rule (expression, group, pending period, evaluation health, labels and annotations) and input samples are always expanded; the input heading carries an exclamation badge when any input has no samples. Instances are shown as one active-duration chart broken down by instance labels for the selected time range, not as a table. Named input metrics link to Explore using the same Prometheus and exact job when present; without a job they open Explore's search with exact metric-name matching, where a raw series name such as `x_bucket`, `x_sum`, `x_count` or `x_total` also matches family `x`. The page omits the configuration file path. Definitions with the same name retain their file and group identities.
 
 Input checks parse the loaded PromQL and check each distinct selector with its exact matchers, range window, offset and timestamp modifiers. Missing samples are marked with an exclamation mark; query failures, partial responses and unfinished checks are unknown. Selectors within `absent` or `absent_over_time` intentionally test absence and do not produce missing-input warnings. Checks establish sample availability, not correctness of joins, sufficient samples for rates, expected entity coverage, or the alert condition. Inputs inside subqueries are reported as unknown rather than checked outside their time context. Recording-rule outputs are checked as selectors; their dependencies are not recursively audited. Current rule state and input checks refresh once per minute while the page is visible, independently of dashboard time and variable filters. Work is bounded to 256 distinct checks and 20 seconds per request; detail requests check only the selected alert name.
 
 Rule inventory and arbitrary evaluator selectors require dashboard access and cluster-wide data access. Namespace-scoped viewers retain the existing tenant-filtered charts; rule inventory is unavailable to them and to public display links. No rules or Alertmanager configuration are changed.
+
+Implementation: [rule inventory and input checks](../internal/server/alerts.go), [alert pages](../ui/alerts.js).
+
+## Empty windows and failures
 
 An empty chart stays expanded with **No samples for this window**. Without any chart-spec setting, the server looks for an earlier finite chart-query result and, when found, shows **Last sample:** with its absolute timestamp and age. It does not render older samples or change the selected window. Zero values are data.
 
@@ -186,6 +192,49 @@ Lookups preserve chart matches, selected labels, exact jobs and namespace scope.
 
 Implementation: [last sample lookup](../internal/server/historical.go), [empty-state rendering](../internal/render/chart.go), [empty-state tests](../internal/render/historical_test.go).
 
+## Presentation conventions
+
+Legend labels are selected automatically: use a unique `name`, then a unique `hostname`; show `instance` only when friendlier labels and resource dimensions cannot distinguish the series, and only when it resolves that ambiguity. `legend: [name, hostname, instance]` supplies ordered label hints; entries are plain label names, without expression or composition syntax. Resource dimensions such as node and device remain available when no friendly identity identifies a series. Raw labels, source identity, selectors and exporter links remain intact.
+
+
+Dashboard plot clicks add shared time markers to every time-dimensional panel. Up to five markers remain, each with a consistent color across the dashboard; adding a sixth removes the oldest. Clicking within eight screen pixels of an existing marker removes it instead of adding another. Escape or the navbar’s clear button removes all markers. Markers survive refreshes and resize with the plots; dragging still selects a time interval and enters vertical triage.
+
+Dashboard chart titles, legends, overflow counts and the detail link open an expanded panel using the same dashboard-authorized endpoint and selected range/end/variables. Plot clicks retain time-marker behavior. Detail views expand the chart layout to show compactly omitted entities, with a filter above the charts; configured query limits remain visible. They do not append a duplicate data table. Standalone charts use the same detail layout. The cluster resource dashboard includes MinIO bucket bytes with `max by (bucket)` aggregation to deduplicate replicated reports before stacking.
+
+Chart details automatically split enriched time series using stable resource identities (disk model + serial, then bucket, node, pod and other meaningful dimensions); the split selector offers every surviving label, a combined view and the inferred default. The chosen split and the filter above the charts are shareable URL state. Filters and splits only narrow an already authorized normalized frame. Details do not repeat the rendered values as a trailing HTML table; multi-column meter views split by a parent node or namespace, while single-column gauges remain together for comparison. Detail groups use subsection headings and hide the dashboard instant bars.
+
+The `read`/`receive` and `write`/`transmit` roles assign stable cold and warm entity shades. The cluster network and disk throughput/IOPS views use cold reads/receive and warm writes/transmit, stacked history above zero and mirrored below. `snapshot: {by: [node]}` adds proportional mirrored bars below the history from the latest finite rate samples at the same chart step; both directions and all nodes use a common zero-based magnitude scale, with values labelled in bytes/s or IOPS. Missing/stale samples never become cumulative-counter values. Runtime blocks use bright green/yellow/orange/red backgrounds and contrasting duration labels. Heatmaps paint only cells with positive observations; zero or absent cells have no background tint, and classic bucket differences require both adjacent cumulative bucket samples.
+
+Directional dashboard history pools the entity series into one summed receive/read history and one summed transmit/write history. Raw entity lines remain available for per-node snapshots and configurable detail splits. Snapshot rows put the node and both latest rates on one baseline, with cold read/receive bars to the left and warm write/transmit bars to the right, using the same scale. There is no horizontal divider between history and snapshot. Details show labelled subsections without instant bars or trailing tables.
+
+When a Prometheus external URL is configured for the chart source, chart details offer links opening the compiled, authorized queries and enrichment query in a new Prometheus tab, carrying the chart range and end.
+
+All state and runtime bars use shared compact duration labels when the visible block has enough room: state duration starts at the observed phase transition, while runtime duration starts at its boot/process timestamp. Stacks order series by absolute variation per elapsed time, putting the steadiest layers nearest zero on each mirrored side without changing values or assigned colors. Series may declare `fill: true` to shade usage down to zero while reference requests/limits remain overlaid lines; CPU/memory/PV resource views use blue usage, green requests and red limits. CPU throttling stacks the nonzero container ratios and leaves the summed axis unconstrained by 100%.
+
+Node/cluster memory composition uses node-exporter: non-cache usage is `MemTotal - MemFree - Cached - Buffers - SReclaimable`; the yellow cache/buffers layer sums `Cached + Buffers + SReclaimable`. Thus the filled total is `MemTotal - MemFree`, with no overlap. The `cache` role puts its layer above usage before the within-layer variability ordering. Gray reference lines indicate hardware CPU/RAM capacity. Stacked per-node views sum reference values across the displayed nodes; details rebuild references within each group. Sum/difference combines accept 2–8 operands, while ratios remain binary.
+
+The memory-by-node comparison stacks only the summed container working sets for each node (`container_memory_working_set_bytes`, excluding empty/POD containers), without a second cache layer. Host cache composition remains on the cluster memory summary. CPU and memory summaries overlay explicit red Pod resource-limit totals, with Running/Pending filtering, alongside green requests and gray hardware capacity.
+
+CPU/memory resource charts declare `referenceView: adaptive` and declare request/limit/capacity roles for reference series. Their main scale follows actual usage (including displayed cache). A reference line appears in history once the usage peak reaches 70% of that reference's maximum over the selected range; otherwise it cannot expand the usage axis. Current reference values and usage percentages remain visible on a compact reference rail. `strip` always keeps references off the plot, while `overlay` retains the original scaling. Legends omit shared label values, including configured legend labels and identities already named by a detail subsection; full labels remain available for tooltips and grouping.
+
+Legend compaction also removes common role tokens across the usage series (for example, repeated `used` or `working set` prefixes), while preserving differing roles such as read/write and used/cache.
+
+Automatic series naming hides IP scrape addresses behind stable pod/node identities even when addresses change across restarts, provided the exporter port stays the same for that entity. Endpoint/service/replica and rollout-hash labels are presentation plumbing; low-level container/UID/image labels are hidden when a pod identity exists. Explicit YAML legend/column choices can still select raw labels. One-hot state timelines key rows by stable resource identity rather than hidden scrape plumbing, stitching restart histories while preserving namespace, pod and domain labels. Equal overlapping states coalesce; disagreeing states remain a conflict. The newest raw labels stay available on the row for inspection. Numeric time series are not merged by presentation filtering.
+
+The synthetic Others series has its own detail subsection named `Others` when splitting by a resource label; its lack of a single pod/node label is not reported as an unavailable resource.
+
+State labels have built-in semantic colors without chart YAML: idle/unknown/none are gray; success/succeeded/completed and healthy states green; failed/error and unhealthy states red; pending/starting/throttled yellow/orange; scraping/processing/syncing blue. Matching ignores case, spaces, underscores and hyphens. Explicit chart colors override defaults; unrecognized labels keep stable hashed colors. Chart and explorer detail controls stay in one horizontally scrollable row. Dashboard/chart and explorer/job/metric breadcrumbs live in the top navbar.
+
+Time markers are stored in browser localStorage, scoped by Anafarg origin, with up to five timestamp/color pairs. Dashboards, chart details, explorer listings/details and other open tabs share updates; reloads and navigation preserve markers. Clicking a marker removes it, and the clear control or Escape on a chart removes all. Storage-disabled browsers retain markers in memory for the current page.
+
+State-chart details default to one shared grid containing all entity rows on the same time axis, rather than automatically making a separate chart per pod or registry. Explicit label splitting remains available.
+
+State-chart details can filter rows by an entity label/value, by any state observed in the selected range, or by latest state. Filtering preserves the chosen rows' full history on the shared grid. Filter choices are shareable URL state and operate only on already authorized frames.
+
+The navbar offers local time or UTC for all chart views. The browser stores the mode in localStorage and sends its IANA timezone (or UTC) with render requests. Axes, tooltip timestamps, runtime timestamps and selected dashboard intervals follow the same choice, while elapsed durations and stored marker instants remain unchanged. Changing the mode refreshes visible charts and synchronizes the preference across tabs.
+
+Roles are the only semantic series classification. Reference membership, direction, cache layer and default styling are resolved from roles; dashed/fill/color are independent visual overrides. Sources and synthetic Others series carry explicit identifiers, never inferred by splitting display names or keys. Frames own normalized label maps and expose shared raw samples plus lightweight display/group references. Identity and display label policies are separate. Structural CRDs and browser capabilities are generated from Go definitions. Git manifests must be adapted to the current schema; no backward compatibility or automatic migration is provided.
+
 ## Access and output consistency
 
 Authentication modes are `rbac` by default, `oidc` for verified users with unrestricted read access, and `anonymous` for unrestricted reads without login. Failed verification never falls back to anonymous. Browsers use a backend Authorization Code and PKCE session with issuer, audience, nonce and signature verification. Tokens remain backend-side in encrypted Secure HttpOnly cookie sessions. Session keys derive from configured client-secret material unless separately configured; rotation invalidates derived sessions. Bearer embedding requires a verified access token for Anafarg's audience. OIDC is provider-agnostic; Helm enables the optional Passmower provisioning integration by default.
@@ -194,16 +243,48 @@ In `rbac` mode, reading an installed chart or dashboard requires `get` on that r
 
 Explore additionally requires `get` on every monitor associated with the job. An unknown job and an unreadable job are indistinguishable to its caller. Splits and label lookups use the same access boundary as combined charts.
 
-Dashboards remain private until published by a `ClusterDashboardLink` or `DashboardLink`. Cluster links can publish all data or specified namespaces. Namespace administrators can publish only dashboards that opt into namespaced sharing, and only their own namespace's series. Namespace-bounded links reject charts with unscoped families and never query them. Link routes expose dashboards, not individual charts. See [Sharing dashboards](sharing.md) for link tokens, routes, rotation and display TLS.
+Dashboards remain private until published by a `ClusterDashboardLink` or `DashboardLink`. Cluster links can publish all data or specified namespaces. Namespace administrators can publish only dashboards that opt into namespaced sharing, and only their own namespace's series. Namespace-bounded links reject charts with unscoped families and never query them. Link routes expose dashboards, not individual charts. See [Sharing dashboards](sharing.md) for link tokens, routes, rotation and access scopes.
 
-One Go scene, layout and renderer produces browser SVG and the display list rasterized in pure Go for PNG, MJPEG and the Linux framebuffer helper. Rendering overrides, interval semantics and empty messages are shared across outputs. The helper binds variables with `--var` and retains its last view with a stale marker when offline. A separate display-only listener supports older clients with an installation-selected TLS policy.
+One Go scene, layout and renderer produces browser SVG and the display list rasterized in pure Go by the `anafarg-fb` wall helper. Rendering overrides, interval semantics and empty messages are shared across outputs. The helper binds variables with `--var` and retains its last view with a stale marker when offline. The helper serves older browsers and media players through its LAN listener; the application server has one modern HTTP listener.
+
+## Exporter links and query diagnostics
+
+Visible instance values in chart tables, legends, interval lanes, tooltips and selected Explore filters link to their exporter in a new tab. Authorized query results determine which instances enter each frame. Discovered scrape URLs supply the scheme and metrics path; plain instances use an HTTP URL when target metadata is unavailable. Only HTTP(S) links without embedded credentials are accepted. Raster outputs retain the same text and layout without hyperlinks.
+
+Failed primary chart queries and enrichment queries emit a structured `Prometheus query failed` warning with chart ID, Prometheus reference, expression, query type, requested start/end and error. Cancellation caused by another failed query is suppressed. Browser errors and stale-data fallback behavior remain the same.
 
 ## YAML export and maintained resources
 
-Explore exports a combined view as a `ClusterChart`. A split view exports a `ClusterDashboard` with a repeat bound to the split label and an inline chart. Filters, metric identity, statistic, render mode, aggregation and Top choices become typed fields; selected split-label values become dashboard variable choices. Export provides YAML to install; it does not save resources directly from the browser.
+Explore exports a combined view as a `ClusterChart`. A split view exports a `ClusterDashboard` with a repeat bound to the split label and an inline chart. Filters, metric identity, statistic, render mode, aggregation and Top choices become typed fields; selected split-label values become dashboard variable choices. Export provides YAML to install; it does not save resources directly from the browser. The Source tab in a dashboard panel opens that selected chart definition, including inline or repeated panels, while the dashboard Source tab still opens the full dashboard. Panel source resolution does not evaluate chart data, and is restricted to dashboard-authorized API routes.
 
 `chart/files/` contains automatically provisioned general-purpose Kubernetes resource, alert and monitoring-target dashboards. The Monitoring targets dashboard uses `up` across all discovered jobs for responding percentages, responding versus discovered counts, and per-target 0/1 history; scrape duration and sample counts provide diagnostics. It preserves missing-sample gaps and offers namespace, node, pod and instance filters plus per-instance chart details. [Examples](../examples/README.md) are applied explicitly and are not included in Helm's bundled dashboard glob. Removing an example or changing the public bundle is separate from removing an installation's independently managed dashboards.
 
 ## Planned work
 
 Namespaced Chart and Dashboard kinds and tenant-run Prometheus integration are planned. Routes and authorization remain shaped to accommodate them, but only the cluster chart/dashboard kinds described above are implemented. Information-metric join suggestions and direct administrator saving from Explore remain planned; typed declarative enrichment is already implemented.
+
+
+Metric help appears immediately beneath the title, limited to one ellipsized line
+on compact charts. Chart details show the complete description (falling back to
+Prometheus HELP) and list all distinct authorized PromQL expressions beneath the
+chart, including info joins and explicit split queries. Query text remains
+available on upstream query failures. With a configured external Prometheus URL,
+each expression opens its own query in a new tab with the chart range and end
+time; without it, expressions remain plain monospace text. Explore exposes its
+expressions directly in the metric detail view.
+
+Charts may declare `bands: [{min: -80, max: -67, color: "#e8c33d", label: Okay}]`.
+Bounds are finite, ordered, non-overlapping intervals; lower bounds are inclusive
+and upper bounds exclusive. Either bound may be omitted for an open interval.
+Bands color a narrow strip beside the value axis on line charts and heatmaps.
+Heatmaps use a blue observation-rate scale with white for empty or missing cells;
+value bands never tint the plot background or the cells. RSSI metrics in dBm default to Weak below
+−80, Fair from −80 to −67 and Good above −67 in both Explore and dashboards;
+explicit chart bands override those defaults. Other dBm measurements do not
+imply signal quality. Classic histogram
+buckets with nonpositive first boundaries start at negative infinity, with smaller
+values below larger ones. Repeated chart headings use the existing chart info
+join and the same unique-name preference; IDs and bindings retain raw label values. Multi-instance histogram details default to one chart
+per instance, with explicit split controls.
+
+Info enrichment may use one `info` metric or `sources: [{job: clocks, name: clock_info}, {job: clocks, name: firmware_slot_info}]`, with shared `keys` and `labels`. Each source is scoped before querying. Complementary nonempty labels merge by key; conflicting values leave that key unenriched with a warning. A missing secondary payload never removes the primary series.

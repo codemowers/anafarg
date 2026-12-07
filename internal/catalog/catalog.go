@@ -18,10 +18,11 @@ import (
 
 // Job is one scrape job.
 type Job struct {
-	Name           string        `json:"name"`
-	Monitors       []string      `json:"monitors"`
-	ScrapeInterval time.Duration `json:"scrapeInterval"`
-	Targets        int           `json:"targets"`
+	TargetURLs     map[string]string `json:"-"`
+	Name           string            `json:"name"`
+	Monitors       []string          `json:"monitors"`
+	ScrapeInterval time.Duration     `json:"scrapeInterval"`
+	Targets        int               `json:"targets"`
 	// TenantLabel is the series label that scopes this job by namespace:
 	// the Prometheus resource's spec.enforcedNamespaceLabel, or namespace.
 	// Empty means every viewer may read the job's series (no Kubernetes).
@@ -266,6 +267,16 @@ func Discover(ctx context.Context, client *prom.Client, tenancy func(context.Con
 			perNode[name] = true
 		}
 		j.Targets++
+		if instance := t.Labels["instance"]; instance != "" && t.ScrapeURL != "" {
+			if j.TargetURLs == nil {
+				j.TargetURLs = map[string]string{}
+			}
+			if old, ok := j.TargetURLs[instance]; !ok {
+				j.TargetURLs[instance] = t.ScrapeURL
+			} else if old != t.ScrapeURL {
+				j.TargetURLs[instance] = ""
+			}
+		}
 		d := t.DiscoveredLabels
 		hostNetwork := d["__meta_kubernetes_pod_ip"] != "" && d["__meta_kubernetes_pod_ip"] == d["__meta_kubernetes_pod_host_ip"]
 		node := d["__meta_kubernetes_pod_node_name"]

@@ -25,6 +25,7 @@ func buildDurations(in *Input, f *frame.Frame) {
 		for i, s := range result {
 			sets[i] = s.Labels
 		}
+		f.Warnings = append(f.Warnings, enrich(in.Plan.Enrich, in.Info, sets)...)
 		titles := names(sets, in.Job, in.Spec.Legend, f.Title)
 		for i, series := range result {
 			row := frame.StateRow{Name: titles[i], Labels: series.Labels, Current: "No matching value"}

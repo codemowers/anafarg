@@ -9,6 +9,25 @@ import (
 )
 
 func buildHeatmap(in *Input, f *frame.Frame) {
+	defer func() {
+		if f.Heatmap == nil {
+			return
+		}
+		seen := map[string]bool{}
+		for _, result := range in.Results {
+			for _, sample := range result {
+				labels := sample.Labels.Clone()
+				delete(labels, "le")
+				delete(labels, "__name__")
+				if !seen[labels.Key()] {
+					seen[labels.Key()] = true
+					f.Heatmap.LabelSets = append(f.Heatmap.LabelSets, labels)
+				}
+			}
+		}
+		f.Warnings = append(f.Warnings, enrich(in.Plan.Enrich, in.Info, f.Heatmap.LabelSets)...)
+	}()
+
 	for _, result := range in.Results {
 		for _, s := range result {
 			if len(s.Histograms) > 0 {
@@ -68,6 +87,12 @@ func buildClassicHeatmap(in *Input, f *frame.Frame) {
 		} else {
 			h.Bounds = append(h.Bounds, b.le)
 		}
+	}
+	// Classic histograms with nonpositive first bounds have an open lower
+	// bucket, not the zero lower edge used for nonnegative observations.
+	if len(h.Bounds) > 0 && h.Bounds[0] <= 0 {
+		h.Underflow = true
+		h.Lower = h.Bounds[0]
 	}
 	nonmono := 0
 	for _, t := range ts {

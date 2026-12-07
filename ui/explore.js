@@ -2,7 +2,7 @@ import { renderModes, seriesRoles } from "./chart-schema.js";
 // Metric explorer: every discovered family of every job you may read,
 // with default charts, label filters, aggregation, and the ClusterChart YAML
 // that reproduces the current view.
-import { PanelView, ApiError, formatValue, ageDuration, markerControl, sortLabelValues } from "./embed.js";
+import { instanceLink, PanelView, ApiError, formatValue, ageDuration, markerControl, sortLabelValues } from "./embed.js";
 import { renderBreadcrumbs } from "./navigation.js";
 
 function el(tag, attrs = {}, ...children) {
@@ -36,7 +36,7 @@ function state() {
   for (const [k, v] of q) if (k.startsWith("var-")) vars.set(k.slice(4), [...(vars.get(k.slice(4)) || []), v]);
   return normalizeBreakdowns({ p: q.get("p") || "", namespace: q.get("namespace") || "", monitor: q.get("monitor") || "", job: q.get("job") || "", family: q.get("family") || "", q: q.get("q") || "", exact: q.get("exact") === "1",
     types: (q.get("type") || "").split(",").filter(Boolean), prefixes: (q.get("prefix") || "").split(",").filter(Boolean),
-    render: q.get("render") || "", durationValues: q.get("duration-values") || "1", view: q.get("view") || "", quantile: q.get("quantile") || "", split: q.get("split") || "",
+    timeAxis: q.get("time-axis") || "", render: q.get("render") || "", durationValues: q.get("duration-values") || "1", view: q.get("view") || "", quantile: q.get("quantile") || "", split: q.get("split") || "",
     agg: q.get("agg") || "", by: (q.get("by") || "").split(",").filter(Boolean), top: q.get("top") || "",
     range: q.get("range") || "1h", end: q.get("end") || "", vars });
 }
@@ -53,6 +53,7 @@ function push(s, replace = false) {
   if (s.job) q.set("job", s.job);
   if (s.family) q.set("family", s.family);
   if (s.render) q.set("render", s.render);
+  if (s.timeAxis) q.set("time-axis", s.timeAxis);
   if (s.render === "duration") q.set("duration-values", s.durationValues || "1");
   if (s.view) q.set("view", s.view);
   if (s.split) q.set("split", s.split);
@@ -155,6 +156,7 @@ export function chartYAML(s, family) {
   if (s.render && s.render !== "auto") spec.render = s.render;
   if (s.render === "duration") spec.duration = { values: (s.durationValues || "1").split(",").map(v => ({ value: Number(v.trim()), label: v.trim() })) };
   if (s.view) spec.view = s.view;
+  if (s.timeAxis) spec.timeAxis = s.timeAxis;
   if (s.view === "quantile") spec.quantile = Number(s.quantile);
   const chart = {
     apiVersion: "anafarg.codemowers.io/v1alpha1", kind: "ClusterChart",
@@ -402,6 +404,7 @@ export class Explorer {
     const out = [];
     if (s.agg) out.push(["agg", s.agg], ["by", s.by.join(",")]);
     if (s.top) out.push(["top", s.top]);
+    if (s.timeAxis) out.push(["time-axis", s.timeAxis]);
     if (s.split) out.push(["split", s.split]);
     if (s.render && s.render !== "auto") out.push(["render", s.render]);
     if (s.render === "duration") out.push(["duration-values", s.durationValues || "1"]);
@@ -424,11 +427,12 @@ export class Explorer {
     const data = el("fieldset", { class: "x-query-controls" }, el("legend", { text: "Data" }));
     const display = el("fieldset", { class: "x-display-controls" }, el("legend", { text: "Display" }),
       label("Render", renderOptions, s.render === "auto" ? "" : s.render,
-        (render) => change((render === "heatmap" || render === "duration") ? { render, view: "", quantile: "" } : { render })));
+        (render) => change(render === "countdown" ? { render, view: "", quantile: "", agg: "", by: [] } : (render === "heatmap" || render === "duration") ? { render, view: "", quantile: "" } : { render })));
+    if (!info) display.append(label("Time labels", [["", "Timestamps"], ["relative", "Time ago"]], s.timeAxis || "", (timeAxis) => change({ timeAxis })));
     if (s.render === "duration") display.append(el("label", {}, "Match values", el("input", { value: s.durationValues || "1", placeholder: "0,1", "aria-label": "Gauge values to show as durations", onchange: (e) => change({ durationValues: e.target.value }) })));
     if (histogram) {
       const value = s.view === "quantile" ? "quantile:" + s.quantile : s.view || "";
-      const choices = [["", "Histogram distribution"], ["mean", "Average (sum / count)"], ...[0.5, 0.9, 0.95, 0.99].map((q) => ["quantile:" + q, "p" + q * 100])];
+      const choices = [["", "Histogram distribution"], ...(family.meanAvailable ? [["mean", "Average (sum / count)"]] : []), ...[0.5, 0.9, 0.95, 0.99].map((q) => ["quantile:" + q, "p" + q * 100])];
       if (s.view === "quantile" && !choices.some(([key]) => key === value)) choices.push([value, "p" + Number(s.quantile) * 100]);
       data.append(label("Statistic", choices, value, (stat) => {
         const quantile = stat.startsWith("quantile:") ? stat.slice(9) : "";
@@ -492,8 +496,8 @@ export class Explorer {
     const heading = this.metricHeading(f, open, value);
     if (external) heading.append(external);
     const card = el("article", { class: "x-preview" }, heading,
-      this.s.job !== f.job ? el("p", { class: "muted", text: f.job }) : null,
-      f.help ? el("p", { class: "muted x-preview-help", text: f.help, title: f.help }) : null);
+      f.help ? el("p", { class: "muted x-preview-help", text: f.help, title: f.help }) : null,
+      this.s.job !== f.job ? el("p", { class: "muted", text: f.job }) : null);
     if (f.type === "unsupported") {
       card.append(el("p", { class: "status stale", text: f.reason || "No automatic chart available." }));
     } else {
@@ -540,7 +544,9 @@ export class Explorer {
       this.set({ vars }, true);
     };
     for (const [name, selected] of this.s.vars) for (const value of selected) {
-      active.append(el("button", { text: name + "=" + value + " ×", title: "Remove filter " + name + "=" + value,
+      if (name === "instance") active.append(el("span", { class: "x-instance-filter" }, "instance=", instanceLink(value),
+        el("button", { text: "×", "aria-label": "Remove filter instance=" + value, onclick: () => update(name, value, true) })));
+      else active.append(el("button", { text: name + "=" + value + " ×", title: "Remove filter " + name + "=" + value,
         onclick: () => update(name, value, true) }));
     }
     if (this.s.vars.size) active.append(el("button", { text: "Clear filters", onclick: () => this.set({ vars: new Map() }, true) }));
@@ -712,7 +718,7 @@ export class Explorer {
       family.help ? el("p", { class: "muted", text: family.help }) : null,
       el("div", { class: "x-explore-controls" }, this.filters(family.name), modes),
       el("div", { class: "x-split-charts" }, el("section", {}, firstTitle, big), groups), note,
-      el("details", { class: "x-more x-source" }, el("summary", { text: "Queries and diagnostics" }), diagnostic.root),
+      diagnostic.root,
       el("details", { class: "x-more x-yaml-box x-source" }, el("summary", { text: this.s.split ? "Export repeated dashboard YAML" : "Export chart YAML" }),
         el("div", { class: "controls" }, copy), yaml));
   }

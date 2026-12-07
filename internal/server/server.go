@@ -33,7 +33,6 @@ type Server struct {
 	PrometheusExternalURL string
 	AllowedOrigins        []string
 	MaxRange              time.Duration
-	MaxStreams            int
 	Loc                   *time.Location
 	UI                    fs.FS
 	Ready                 func() bool
@@ -49,16 +48,11 @@ type Server struct {
 	valuesMu     sync.Mutex
 	values       map[string]valuesEntry
 	valuesFlight singleflight.Group
-	streams      chan struct{}
 	once         sync.Once
 }
 
 func (s *Server) init() {
 	s.once.Do(func() {
-		if s.MaxStreams <= 0 {
-			s.MaxStreams = 32
-		}
-		s.streams = make(chan struct{}, s.MaxStreams)
 		if s.MaxRange <= 0 {
 			s.MaxRange = 90 * 24 * time.Hour
 		}
@@ -91,6 +85,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/alerts", s.authenticated(s.alertRules))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/panels/{id}", s.authenticated(s.panel))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/panels/{id}/{file}", s.authenticated(s.panelFile))
+	mux.HandleFunc("GET /api/v1/dashboards/{name}/panels/{id}/source", s.authenticated(s.panelSource))
 	mux.HandleFunc("GET /api/v1/dashboards/{name}/{file}", s.authenticated(s.dashboardFile))
 	mux.HandleFunc("GET /api/v1/charts/{name}", s.chart)
 	mux.HandleFunc("GET /api/v1/charts", s.listCharts)
@@ -121,29 +116,9 @@ func (s *Server) Handler() http.Handler {
 	return s.middleware(mux)
 }
 
-// DisplayHandler serves only public and unlisted display routes, for the
-// separately exposed legacy listener.
-func (s *Server) DisplayHandler() http.Handler {
-	s.init()
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok\n")) })
-	s.displayRoutes(mux)
-	mux.HandleFunc("GET /static/fonts/inter-4.1-regular.ttf", fontHandler(typeface.Regular))
-	mux.HandleFunc("GET /static/fonts/inter-4.1-medium.ttf", fontHandler(typeface.Medium))
-	mux.HandleFunc("GET /static/fonts/inter-4.1-semibold.ttf", fontHandler(typeface.Semibold))
-	mux.HandleFunc("GET /static/fonts/jetbrains-mono-2.304-regular.ttf", fontHandler(typeface.Mono))
-	mux.HandleFunc("GET /static/fonts/Inter-LICENSE.txt", licenseHandler(typeface.InterLicense))
-	mux.HandleFunc("GET /static/fonts/JetBrainsMono-OFL.txt", licenseHandler(typeface.MonoLicense))
-	mux.HandleFunc("GET /static/fonts/go-regular.ttf", fontHandler(typeface.Regular))
-	mux.HandleFunc("GET /static/fonts/go-medium.ttf", fontHandler(typeface.Medium))
-	mux.Handle("GET /static/", http.StripPrefix("/static/", s.static()))
-	return s.middleware(mux)
-}
-
 func (s *Server) displayRoutes(mux *http.ServeMux) {
 	for _, prefix := range []string{"/public/{ns}/{name}", "/d/{token}"} {
 		mux.HandleFunc("GET "+prefix+"/{$}", s.display(s.page))
-		mux.HandleFunc("GET "+prefix+"/legacy", s.display(s.legacyPage))
 		mux.HandleFunc("GET "+prefix+"/meta", s.display(s.meta))
 		mux.HandleFunc("GET "+prefix+"/variables/{label}", s.display(s.variables))
 		mux.HandleFunc("GET "+prefix+"/panels/{id}", s.display(s.panel))
@@ -156,7 +131,6 @@ func (s *Server) displayRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /d/{token}", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, r.URL.Path+"/", http.StatusMovedPermanently)
 	})
-	mux.HandleFunc("GET /static/legacy.js", s.legacyScript)
 }
 
 func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
@@ -181,9 +155,6 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
-		if strings.HasSuffix(r.URL.Path, "/stream.mjpeg") {
-			ctx = r.Context()
-		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

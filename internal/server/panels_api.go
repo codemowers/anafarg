@@ -81,6 +81,10 @@ func sanitizeID(id string) string {
 
 func (s *Server) panelFile(w http.ResponseWriter, r *http.Request, a *access) {
 	file := r.PathValue("file")
+	if file != "render.svg" && file != "frame.json" {
+		writeError(w, http.StatusNotFound, "notfound", "Unknown output.")
+		return
+	}
 	width := floatParam(r, "width", 640, 160, 3840)
 	height := floatParam(r, "height", layout.DefaultHeight, 120, 2160)
 	fr, _, _, err := s.evalPanel(r, a, r.PathValue("id"), width)

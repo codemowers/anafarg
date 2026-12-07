@@ -70,3 +70,32 @@ func (s *Server) listCharts(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"charts": out}, "private, no-store")
 }
+
+// panelSource resolves the chart selected within its dashboard, including
+// inline/repeated panels, without evaluating that chart's Prometheus queries.
+func (s *Server) panelSource(w http.ResponseWriter, r *http.Request, a *access) {
+	expanded := s.expand(r.Context(), a.d)
+	id := r.PathValue("id")
+	if expanded.Panels[id] == nil {
+		params, err := s.params(r, a.d, 800)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "configuration", err.Error())
+			return
+		}
+		s.resolveRepeats(r.Context(), a.viewer, expanded, params)
+	}
+	pn := expanded.Panels[id]
+	if pn == nil || pn.Spec == nil {
+		writeError(w, http.StatusNotFound, "notfound", "No such panel.")
+		return
+	}
+	name, spec := id, *pn.Spec
+	if pn.ChartRef != "" {
+		if chart, ok := s.Store.Chart(pn.ChartRef); ok {
+			name, spec = chart.Name, chart.Spec
+		}
+	} else if spec.PrometheusRef == nil {
+		spec.PrometheusRef = &pn.Ref
+	}
+	writeSource(w, v1alpha1.KindClusterChart, name, spec)
+}

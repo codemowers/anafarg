@@ -91,3 +91,16 @@ func TestTicks(t *testing.T) {
 		t.Fatalf("byte ticks should be binary multiples: %v", ticks)
 	}
 }
+
+func TestTimeSuffixSkipsRates(t *testing.T) {
+	for name, want := range map[string]string{
+		"http_request_duration_seconds":                        "seconds",
+		"wifi_station_inactive_milliseconds":                   "milliseconds",
+		"wifi_station_receive_kilobits_per_second":             "",
+		"wifi_station_expected_throughput_kilobits_per_second": "",
+	} {
+		if _, got := TimeSuffix(name); got != want {
+			t.Errorf("TimeSuffix(%q) unit = %q, want %q", name, got, want)
+		}
+	}
+}

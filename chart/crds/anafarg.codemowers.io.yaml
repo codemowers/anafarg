@@ -51,6 +51,21 @@ spec:
                   required:
                     - op
                   type: object
+                bands:
+                  items:
+                    properties:
+                      color:
+                        type: string
+                      label:
+                        type: string
+                      max:
+                        type: number
+                      min:
+                        type: number
+                    required:
+                      - color
+                    type: object
+                  type: array
                 colorBy:
                   items:
                     type: string
@@ -170,8 +185,27 @@ spec:
                       items:
                         type: string
                       type: array
+                    sources:
+                      items:
+                        properties:
+                          job:
+                            type: string
+                          name:
+                            type: string
+                          type:
+                            enum:
+                              - rate
+                              - line
+                              - heatmap
+                              - state
+                              - info
+                            type: string
+                        required:
+                          - job
+                          - name
+                        type: object
+                      type: array
                   required:
-                    - info
                     - keys
                     - labels
                   type: object
@@ -306,6 +340,7 @@ spec:
                     - runtime
                     - gauge
                     - duration
+                    - countdown
                   type: string
                 series:
                   items:
@@ -469,6 +504,11 @@ spec:
                       - value
                     type: object
                   type: array
+                timeAxis:
+                  enum:
+                    - absolute
+                    - relative
+                  type: string
                 title:
                   maxLength: 200
                   type: string
@@ -617,6 +657,21 @@ spec:
                                 required:
                                   - op
                                 type: object
+                              bands:
+                                items:
+                                  properties:
+                                    color:
+                                      type: string
+                                    label:
+                                      type: string
+                                    max:
+                                      type: number
+                                    min:
+                                      type: number
+                                  required:
+                                    - color
+                                  type: object
+                                type: array
                               colorBy:
                                 items:
                                   type: string
@@ -728,8 +783,27 @@ spec:
                                     items:
                                       type: string
                                     type: array
+                                  sources:
+                                    items:
+                                      properties:
+                                        job:
+                                          type: string
+                                        name:
+                                          type: string
+                                        type:
+                                          enum:
+                                            - rate
+                                            - line
+                                            - heatmap
+                                            - state
+                                            - info
+                                          type: string
+                                      required:
+                                        - job
+                                        - name
+                                      type: object
+                                    type: array
                                 required:
-                                  - info
                                   - keys
                                   - labels
                                 type: object
@@ -861,6 +935,7 @@ spec:
                                   - runtime
                                   - gauge
                                   - duration
+                                  - countdown
                                 type: string
                               series:
                                 items:
@@ -1021,6 +1096,11 @@ spec:
                                     - value
                                   type: object
                                 type: array
+                              timeAxis:
+                                enum:
+                                  - absolute
+                                  - relative
+                                type: string
                               title:
                                 type: string
                               top:
@@ -1138,6 +1218,21 @@ spec:
                                           required:
                                             - op
                                           type: object
+                                        bands:
+                                          items:
+                                            properties:
+                                              color:
+                                                type: string
+                                              label:
+                                                type: string
+                                              max:
+                                                type: number
+                                              min:
+                                                type: number
+                                            required:
+                                              - color
+                                            type: object
+                                          type: array
                                         colorBy:
                                           items:
                                             type: string
@@ -1249,8 +1344,27 @@ spec:
                                               items:
                                                 type: string
                                               type: array
+                                            sources:
+                                              items:
+                                                properties:
+                                                  job:
+                                                    type: string
+                                                  name:
+                                                    type: string
+                                                  type:
+                                                    enum:
+                                                      - rate
+                                                      - line
+                                                      - heatmap
+                                                      - state
+                                                      - info
+                                                    type: string
+                                                required:
+                                                  - job
+                                                  - name
+                                                type: object
+                                              type: array
                                           required:
-                                            - info
                                             - keys
                                             - labels
                                           type: object
@@ -1382,6 +1496,7 @@ spec:
                                             - runtime
                                             - gauge
                                             - duration
+                                            - countdown
                                           type: string
                                         series:
                                           items:
@@ -1542,6 +1657,11 @@ spec:
                                               - value
                                             type: object
                                           type: array
+                                        timeAxis:
+                                          enum:
+                                            - absolute
+                                            - relative
+                                          type: string
                                         title:
                                           type: string
                                         top:
@@ -1659,6 +1779,21 @@ spec:
                                                     required:
                                                       - op
                                                     type: object
+                                                  bands:
+                                                    items:
+                                                      properties:
+                                                        color:
+                                                          type: string
+                                                        label:
+                                                          type: string
+                                                        max:
+                                                          type: number
+                                                        min:
+                                                          type: number
+                                                      required:
+                                                        - color
+                                                      type: object
+                                                    type: array
                                                   colorBy:
                                                     items:
                                                       type: string
@@ -1770,8 +1905,27 @@ spec:
                                                         items:
                                                           type: string
                                                         type: array
+                                                      sources:
+                                                        items:
+                                                          properties:
+                                                            job:
+                                                              type: string
+                                                            name:
+                                                              type: string
+                                                            type:
+                                                              enum:
+                                                                - rate
+                                                                - line
+                                                                - heatmap
+                                                                - state
+                                                                - info
+                                                              type: string
+                                                          required:
+                                                            - job
+                                                            - name
+                                                          type: object
+                                                        type: array
                                                     required:
-                                                      - info
                                                       - keys
                                                       - labels
                                                     type: object
@@ -1903,6 +2057,7 @@ spec:
                                                       - runtime
                                                       - gauge
                                                       - duration
+                                                      - countdown
                                                     type: string
                                                   series:
                                                     items:
@@ -2063,6 +2218,11 @@ spec:
                                                         - value
                                                       type: object
                                                     type: array
+                                                  timeAxis:
+                                                    enum:
+                                                      - absolute
+                                                      - relative
+                                                    type: string
                                                   title:
                                                     type: string
                                                   top:
@@ -2180,6 +2340,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -2291,8 +2466,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -2424,6 +2618,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -2584,6 +2779,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -2701,6 +2901,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -2812,8 +3027,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -2945,6 +3179,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -3105,6 +3340,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -3254,6 +3494,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -3365,8 +3620,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -3498,6 +3772,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -3658,6 +3933,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -3815,6 +4095,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -3926,8 +4221,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -4059,6 +4373,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -4219,6 +4534,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -4336,6 +4656,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -4447,8 +4782,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -4580,6 +4934,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -4740,6 +5095,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -4889,6 +5249,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -5000,8 +5375,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -5133,6 +5527,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -5293,6 +5688,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -5458,6 +5858,21 @@ spec:
                                                     required:
                                                       - op
                                                     type: object
+                                                  bands:
+                                                    items:
+                                                      properties:
+                                                        color:
+                                                          type: string
+                                                        label:
+                                                          type: string
+                                                        max:
+                                                          type: number
+                                                        min:
+                                                          type: number
+                                                      required:
+                                                        - color
+                                                      type: object
+                                                    type: array
                                                   colorBy:
                                                     items:
                                                       type: string
@@ -5569,8 +5984,27 @@ spec:
                                                         items:
                                                           type: string
                                                         type: array
+                                                      sources:
+                                                        items:
+                                                          properties:
+                                                            job:
+                                                              type: string
+                                                            name:
+                                                              type: string
+                                                            type:
+                                                              enum:
+                                                                - rate
+                                                                - line
+                                                                - heatmap
+                                                                - state
+                                                                - info
+                                                              type: string
+                                                          required:
+                                                            - job
+                                                            - name
+                                                          type: object
+                                                        type: array
                                                     required:
-                                                      - info
                                                       - keys
                                                       - labels
                                                     type: object
@@ -5702,6 +6136,7 @@ spec:
                                                       - runtime
                                                       - gauge
                                                       - duration
+                                                      - countdown
                                                     type: string
                                                   series:
                                                     items:
@@ -5862,6 +6297,11 @@ spec:
                                                         - value
                                                       type: object
                                                     type: array
+                                                  timeAxis:
+                                                    enum:
+                                                      - absolute
+                                                      - relative
+                                                    type: string
                                                   title:
                                                     type: string
                                                   top:
@@ -5979,6 +6419,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -6090,8 +6545,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -6223,6 +6697,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -6383,6 +6858,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -6500,6 +6980,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -6611,8 +7106,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -6744,6 +7258,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -6904,6 +7419,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -7053,6 +7573,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -7164,8 +7699,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -7297,6 +7851,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -7457,6 +8012,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -7614,6 +8174,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -7725,8 +8300,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -7858,6 +8452,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -8018,6 +8613,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -8135,6 +8735,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -8246,8 +8861,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -8379,6 +9013,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -8539,6 +9174,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -8688,6 +9328,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -8799,8 +9454,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -8932,6 +9606,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -9092,6 +9767,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -9265,6 +9945,21 @@ spec:
                                           required:
                                             - op
                                           type: object
+                                        bands:
+                                          items:
+                                            properties:
+                                              color:
+                                                type: string
+                                              label:
+                                                type: string
+                                              max:
+                                                type: number
+                                              min:
+                                                type: number
+                                            required:
+                                              - color
+                                            type: object
+                                          type: array
                                         colorBy:
                                           items:
                                             type: string
@@ -9376,8 +10071,27 @@ spec:
                                               items:
                                                 type: string
                                               type: array
+                                            sources:
+                                              items:
+                                                properties:
+                                                  job:
+                                                    type: string
+                                                  name:
+                                                    type: string
+                                                  type:
+                                                    enum:
+                                                      - rate
+                                                      - line
+                                                      - heatmap
+                                                      - state
+                                                      - info
+                                                    type: string
+                                                required:
+                                                  - job
+                                                  - name
+                                                type: object
+                                              type: array
                                           required:
-                                            - info
                                             - keys
                                             - labels
                                           type: object
@@ -9509,6 +10223,7 @@ spec:
                                             - runtime
                                             - gauge
                                             - duration
+                                            - countdown
                                           type: string
                                         series:
                                           items:
@@ -9669,6 +10384,11 @@ spec:
                                               - value
                                             type: object
                                           type: array
+                                        timeAxis:
+                                          enum:
+                                            - absolute
+                                            - relative
+                                          type: string
                                         title:
                                           type: string
                                         top:
@@ -9786,6 +10506,21 @@ spec:
                                                     required:
                                                       - op
                                                     type: object
+                                                  bands:
+                                                    items:
+                                                      properties:
+                                                        color:
+                                                          type: string
+                                                        label:
+                                                          type: string
+                                                        max:
+                                                          type: number
+                                                        min:
+                                                          type: number
+                                                      required:
+                                                        - color
+                                                      type: object
+                                                    type: array
                                                   colorBy:
                                                     items:
                                                       type: string
@@ -9897,8 +10632,27 @@ spec:
                                                         items:
                                                           type: string
                                                         type: array
+                                                      sources:
+                                                        items:
+                                                          properties:
+                                                            job:
+                                                              type: string
+                                                            name:
+                                                              type: string
+                                                            type:
+                                                              enum:
+                                                                - rate
+                                                                - line
+                                                                - heatmap
+                                                                - state
+                                                                - info
+                                                              type: string
+                                                          required:
+                                                            - job
+                                                            - name
+                                                          type: object
+                                                        type: array
                                                     required:
-                                                      - info
                                                       - keys
                                                       - labels
                                                     type: object
@@ -10030,6 +10784,7 @@ spec:
                                                       - runtime
                                                       - gauge
                                                       - duration
+                                                      - countdown
                                                     type: string
                                                   series:
                                                     items:
@@ -10190,6 +10945,11 @@ spec:
                                                         - value
                                                       type: object
                                                     type: array
+                                                  timeAxis:
+                                                    enum:
+                                                      - absolute
+                                                      - relative
+                                                    type: string
                                                   title:
                                                     type: string
                                                   top:
@@ -10307,6 +11067,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -10418,8 +11193,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -10551,6 +11345,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -10711,6 +11506,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -10828,6 +11628,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -10939,8 +11754,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -11072,6 +11906,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -11232,6 +12067,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -11381,6 +12221,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -11492,8 +12347,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -11625,6 +12499,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -11785,6 +12660,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -11942,6 +12822,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -12053,8 +12948,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -12186,6 +13100,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -12346,6 +13261,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -12463,6 +13383,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -12574,8 +13509,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -12707,6 +13661,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -12867,6 +13822,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -13016,6 +13976,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -13127,8 +14102,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -13260,6 +14254,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -13420,6 +14415,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -13585,6 +14585,21 @@ spec:
                                                     required:
                                                       - op
                                                     type: object
+                                                  bands:
+                                                    items:
+                                                      properties:
+                                                        color:
+                                                          type: string
+                                                        label:
+                                                          type: string
+                                                        max:
+                                                          type: number
+                                                        min:
+                                                          type: number
+                                                      required:
+                                                        - color
+                                                      type: object
+                                                    type: array
                                                   colorBy:
                                                     items:
                                                       type: string
@@ -13696,8 +14711,27 @@ spec:
                                                         items:
                                                           type: string
                                                         type: array
+                                                      sources:
+                                                        items:
+                                                          properties:
+                                                            job:
+                                                              type: string
+                                                            name:
+                                                              type: string
+                                                            type:
+                                                              enum:
+                                                                - rate
+                                                                - line
+                                                                - heatmap
+                                                                - state
+                                                                - info
+                                                              type: string
+                                                          required:
+                                                            - job
+                                                            - name
+                                                          type: object
+                                                        type: array
                                                     required:
-                                                      - info
                                                       - keys
                                                       - labels
                                                     type: object
@@ -13829,6 +14863,7 @@ spec:
                                                       - runtime
                                                       - gauge
                                                       - duration
+                                                      - countdown
                                                     type: string
                                                   series:
                                                     items:
@@ -13989,6 +15024,11 @@ spec:
                                                         - value
                                                       type: object
                                                     type: array
+                                                  timeAxis:
+                                                    enum:
+                                                      - absolute
+                                                      - relative
+                                                    type: string
                                                   title:
                                                     type: string
                                                   top:
@@ -14106,6 +15146,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -14217,8 +15272,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -14350,6 +15424,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -14510,6 +15585,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -14627,6 +15707,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -14738,8 +15833,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -14871,6 +15985,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -15031,6 +16146,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -15180,6 +16300,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -15291,8 +16426,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -15424,6 +16578,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -15584,6 +16739,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -15741,6 +16901,21 @@ spec:
                                                               required:
                                                                 - op
                                                               type: object
+                                                            bands:
+                                                              items:
+                                                                properties:
+                                                                  color:
+                                                                    type: string
+                                                                  label:
+                                                                    type: string
+                                                                  max:
+                                                                    type: number
+                                                                  min:
+                                                                    type: number
+                                                                required:
+                                                                  - color
+                                                                type: object
+                                                              type: array
                                                             colorBy:
                                                               items:
                                                                 type: string
@@ -15852,8 +17027,27 @@ spec:
                                                                   items:
                                                                     type: string
                                                                   type: array
+                                                                sources:
+                                                                  items:
+                                                                    properties:
+                                                                      job:
+                                                                        type: string
+                                                                      name:
+                                                                        type: string
+                                                                      type:
+                                                                        enum:
+                                                                          - rate
+                                                                          - line
+                                                                          - heatmap
+                                                                          - state
+                                                                          - info
+                                                                        type: string
+                                                                    required:
+                                                                      - job
+                                                                      - name
+                                                                    type: object
+                                                                  type: array
                                                               required:
-                                                                - info
                                                                 - keys
                                                                 - labels
                                                               type: object
@@ -15985,6 +17179,7 @@ spec:
                                                                 - runtime
                                                                 - gauge
                                                                 - duration
+                                                                - countdown
                                                               type: string
                                                             series:
                                                               items:
@@ -16148,6 +17343,11 @@ spec:
                                                                   - value
                                                                 type: object
                                                               type: array
+                                                            timeAxis:
+                                                              enum:
+                                                                - absolute
+                                                                - relative
+                                                              type: string
                                                             title:
                                                               type: string
                                                             top:
@@ -16265,6 +17465,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -16376,8 +17591,27 @@ spec:
                                                                             items:
                                                                               type: string
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -16509,6 +17743,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -16669,6 +17904,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:
@@ -16820,6 +18060,21 @@ spec:
                                                                         required:
                                                                           - op
                                                                         type: object
+                                                                      bands:
+                                                                        items:
+                                                                          properties:
+                                                                            color:
+                                                                              type: string
+                                                                            label:
+                                                                              type: string
+                                                                            max:
+                                                                              type: number
+                                                                            min:
+                                                                              type: number
+                                                                          required:
+                                                                            - color
+                                                                          type: object
+                                                                        type: array
                                                                       colorBy:
                                                                         items:
                                                                           type: string
@@ -16937,8 +18192,27 @@ spec:
                                                                               type: string
                                                                               x-kubernetes-preserve-unknown-fields: true
                                                                             type: array
+                                                                          sources:
+                                                                            items:
+                                                                              properties:
+                                                                                job:
+                                                                                  type: string
+                                                                                name:
+                                                                                  type: string
+                                                                                type:
+                                                                                  enum:
+                                                                                    - rate
+                                                                                    - line
+                                                                                    - heatmap
+                                                                                    - state
+                                                                                    - info
+                                                                                  type: string
+                                                                              required:
+                                                                                - job
+                                                                                - name
+                                                                              type: object
+                                                                            type: array
                                                                         required:
-                                                                          - info
                                                                           - keys
                                                                           - labels
                                                                         type: object
@@ -17072,6 +18346,7 @@ spec:
                                                                           - runtime
                                                                           - gauge
                                                                           - duration
+                                                                          - countdown
                                                                         type: string
                                                                       series:
                                                                         items:
@@ -17245,6 +18520,11 @@ spec:
                                                                             - value
                                                                           type: object
                                                                         type: array
+                                                                      timeAxis:
+                                                                        enum:
+                                                                          - absolute
+                                                                          - relative
+                                                                        type: string
                                                                       title:
                                                                         type: string
                                                                       top:

@@ -21,5 +21,5 @@ LABEL org.opencontainers.image.title="Anafarg" \
     org.opencontainers.image.revision=$SOURCE_REVISION
 COPY --from=build --chmod=0555 /out/anafarg /anafarg
 USER 65532:65532
-EXPOSE 8787 8789
+EXPOSE 8787
 ENTRYPOINT ["/anafarg"]

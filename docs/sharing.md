@@ -138,15 +138,15 @@ Being allowed to create a `DashboardLink` in N means being allowed to publish N'
 
 ## Routes
 
-Main and display listeners, both unauthenticated:
+Unauthenticated routes:
 
 | Route | Link |
 | --- | --- |
-| `/d/TOKEN/`, `…/legacy`, `…/dashboard.{png,jpg,svg,json}`, `…/stream.mjpeg` | Unlisted, either kind |
+| `/d/TOKEN/`, `…/dashboard.{svg,json}`, `…/meta`, `…/panels/…` | Unlisted, either kind |
 | `/public/NS/NAME/…` | Public `DashboardLink` |
 | `/public/-/NAME/…` | Public `ClusterDashboardLink` |
 
-The following is unchanged: link routes expose only dashboard outputs, never standalone charts or the API; responses are `no-store` with `Referrer-Policy: no-referrer`; MJPEG re-resolves the link, its dashboard and the opt-in on every frame. `anafarg-fb` needs no changes.
+The following is unchanged: link routes expose only dashboard outputs, never standalone charts or the API; responses are `no-store` with `Referrer-Policy: no-referrer`. `anafarg-fb` re-resolves the link on every fetch, so a revoked link stops its screens at the next refresh.
 
 Error pages:
 

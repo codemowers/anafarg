@@ -188,6 +188,9 @@ func (s *Server) chartDetailResult(r *http.Request, v Viewer, spec *v1alpha1.Cha
 		f = s.EvalChart(r.Context(), v, f.ID, spec, ref, style, p)
 	}
 	split := r.URL.Query().Get("split")
+	if split == "auto" && f.Heatmap != nil && len(choices["instance"]) > 1 {
+		split = "instance"
+	}
 	request := r.Clone(r.Context())
 	u := *r.URL
 	request.URL = &u
@@ -219,6 +222,9 @@ func (s *Server) chartDetailResult(r *http.Request, v Viewer, spec *v1alpha1.Cha
 	if !sourceSplit {
 		return result
 	}
+	if f.Heatmap != nil && len(choices["instance"]) > 1 {
+		result.Details.Suggested = []string{"instance"}
+	}
 	result.Details.Split = []string{split}
 	result.Details.Groups = nil
 	values := choices[split]
@@ -236,6 +242,15 @@ func (s *Server) chartDetailResult(r *http.Request, v Viewer, spec *v1alpha1.Cha
 			bound.Vars[split] = []string{value}
 			fr := s.EvalChart(ctx, v, fmt.Sprintf("%sg%d", f.ID, i), spec, ref, style, bound)
 			fr.Title = split + "=" + value
+			if split == "instance" && fr.Heatmap != nil && len(fr.Heatmap.LabelSets) == 1 {
+				labels := fr.Heatmap.LabelSets[0]
+				if labels["name"] != "" {
+					fr.Title = labels["name"] + " · " + value
+				}
+				if labels["hostname"] != "" && labels["hostname"] != labels["name"] {
+					fr.Title += " · " + labels["hostname"]
+				}
+			}
 			options := s.options(r)
 			options.HideHeader = true
 			svg, geometry := render.FrameSVG(fr, width, height, options, fmt.Sprintf("%sg%d", prefix, i))

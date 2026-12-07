@@ -1,4 +1,4 @@
-import { PanelView, duration, exactTime, formatValue } from "./embed.js";
+import { PanelView, duration, exactTime, formatValue, instanceLink } from "./embed.js";
 
 // Alert inventory from loaded rules: the dashboard list and an Explore-style
 // alert page. Loaded rules supply inactive names and evaluation diagnostics.
@@ -286,7 +286,7 @@ export function mountAlertPage(page, client, base, name, { onName, timeHost } = 
           row('pending period', rule.duration ? duration(rule.duration) : 'none, fires on first match'),
           row('evaluation', rule.health === 'ok' ? 'healthy' : rule.health || 'unknown', ' · last ', ago(rule.lastEvaluation)),
           rule.lastError ? row('error', el('span', { class: 'alert-warn', text: rule.lastError })) : null,
-          Object.keys(rule.labels || {}).sort().map(k => row(k, rule.labels[k])),
+          Object.keys(rule.labels || {}).sort().map(k => row(k, k === "instance" ? instanceLink(rule.labels[k]) : rule.labels[k])),
           Object.keys(notes).sort().map(k => row(k, el('span', { class: 'alert-pre-line' }, link(notes[k])))))),
       el('section', { class: 'alert-section' },
         el('h2', { class: 'x-split-title' }, p.missing ? el('span', { class: 'alert-missing', title: plural(p.missing, 'input') + ' without samples', text: '!' }) : null,

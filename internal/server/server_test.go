@@ -175,7 +175,7 @@ func newTestServer(t *testing.T) (*Server, *fakePrometheus) {
 		Authz:             authz.New(context.Background(), nil),
 		DefaultPrometheus: &ref,
 		LinkKey:           linkKey,
-		UI:                fstest.MapFS{"index.html": {Data: []byte("<html>")}, "embed.js": {}, "legacy.js": {}},
+		UI:                fstest.MapFS{"index.html": {Data: []byte("<html>")}, "embed.js": {}},
 	}, fp
 }
 
@@ -188,7 +188,7 @@ func status(t *testing.T, h http.Handler, path string) (int, string) {
 
 func TestDisplayAccess(t *testing.T) {
 	s, fp := newTestServer(t)
-	main, display := s.Handler(), s.DisplayHandler()
+	h := s.Handler()
 	wall := linkToken(v1alpha1.KindClusterDashboardLink, "uid-wall")
 	share := linkToken(v1alpha1.KindDashboardLink, "uid-share")
 	steal := linkToken(v1alpha1.KindDashboardLink, "uid-steal")
@@ -198,28 +198,26 @@ func TestDisplayAccess(t *testing.T) {
 		path string
 		code int
 	}{
-		{display, "/public/-/lab/dashboard.json", 200},
-		{display, "/public/-/lab/meta", 200},
-		{display, "/public/-/private/dashboard.json", 404},
-		{display, "/public/-/wall/dashboard.json", 404},
-		{display, "/public/team-a/pub/meta", 200},
-		{display, "/public/team-b/pub/meta", 404},
-		{display, "/d/" + wall + "/dashboard.json", 200},
-		{display, "/d/" + wall + "/dashboard.png?width=640", 200},
-		{display, "/d/" + share + "/meta", 200},
-		{display, "/d/" + share + "/panels/pods?var-namespace=team-b", 400},
-		{display, "/d/" + steal + "/meta", 403},
-		{display, "/d/" + rotated + "/dashboard.json", 404},
-		{display, "/d/" + strings.Repeat("x", 16) + "/dashboard.json", 404},
-		{display, "/d/" + wall[:15] + "/dashboard.json", 404},
-		{display, "/api/v1/dashboards", 404},
-		{display, "/api/v1/charts/cpu", 404},
-		{main, "/api/v1/dashboards/private/meta", 200},
-		{main, "/api/v1/dashboards/private/panels/cpu?w=600", 200},
-		{main, "/api/v1/dashboards/missing/meta", 404},
-		{main, "/api/v1/charts/cpu/render.svg", 200},
-		{main, "/api/v1/dashboards/private/panels/cpu?var-node=a", 400},
-		{main, "/api/v1/links", 200},
+		{h, "/public/-/lab/dashboard.json", 200},
+		{h, "/public/-/lab/meta", 200},
+		{h, "/public/-/private/dashboard.json", 404},
+		{h, "/public/-/wall/dashboard.json", 404},
+		{h, "/public/team-a/pub/meta", 200},
+		{h, "/public/team-b/pub/meta", 404},
+		{h, "/d/" + wall + "/dashboard.json", 200},
+		{h, "/d/" + wall + "/dashboard.svg?width=640", 200},
+		{h, "/d/" + share + "/meta", 200},
+		{h, "/d/" + share + "/panels/pods?var-namespace=team-b", 400},
+		{h, "/d/" + steal + "/meta", 403},
+		{h, "/d/" + rotated + "/dashboard.json", 404},
+		{h, "/d/" + strings.Repeat("x", 16) + "/dashboard.json", 404},
+		{h, "/d/" + wall[:15] + "/dashboard.json", 404},
+		{h, "/api/v1/dashboards/private/meta", 200},
+		{h, "/api/v1/dashboards/private/panels/cpu?w=600", 200},
+		{h, "/api/v1/dashboards/missing/meta", 404},
+		{h, "/api/v1/charts/cpu/render.svg", 200},
+		{h, "/api/v1/dashboards/private/panels/cpu?var-node=a", 400},
+		{h, "/api/v1/links", 200},
 	}
 	for _, c := range cases {
 		if code, body := status(t, c.h, c.path); code != c.code {
@@ -259,7 +257,7 @@ func TestNamespaceLinkBoundary(t *testing.T) {
 		"/public/team-a/pub",
 	} {
 		s, fp := newTestServer(t)
-		h := s.DisplayHandler()
+		h := s.Handler()
 		// The node chart crosses the boundary: forbidden, never queried.
 		if fr := panelFrame(t, h, base+"/panels/cpu?w=600"); fr.Error == nil || fr.Error.Kind != frame.ErrForbidden {
 			t.Fatalf("%s: node chart must be forbidden: %+v", base, fr.Error)

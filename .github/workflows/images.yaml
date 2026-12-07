@@ -1,6 +1,7 @@
 name: Build and publish images
 
 on:
+  pull_request:
   push:
     branches: [main]
     tags: ['v*']
@@ -22,7 +23,11 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Check generated schema and YAML style
-        run: make lint-schema lint-yaml
+        run: |
+          make lint-yaml
+          make generate-schema
+          git diff --exit-code -- chart/crds/anafarg.codemowers.io.yaml ui/chart-schema.js
+          make lint-schema
       - name: Vet and test Go
         run: |
           go vet ./...
@@ -38,6 +43,7 @@ jobs:
         run: for test in ui/test_*.mjs; do node "$test"; done
 
   image:
+    if: github.event_name != 'pull_request'
     needs: checks
     uses: codemowers/workflows/.github/workflows/oci-image.yaml@v2.1.0
     permissions:

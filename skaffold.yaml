@@ -42,16 +42,19 @@ deploy:
             command:
               - sh
               - -c
-              - kubectl --context "$SKAFFOLD_KUBE_CONTEXT" apply --server-side -f chart/crds/
+              - kubectl --context "$SKAFFOLD_KUBE_CONTEXT" apply --server-side --force-conflicts -f chart/crds/
     releases:
       - name: anafarg
         namespace: monitoring
         wait: true
         chartPath: chart
         skipBuildDependencies: true
-        valuesFiles:
-          - chart/values.local.yaml
         setValues:
           imageRegistry: ""
+          ingress.className: traefik
+          networkPolicy.kubeAPIServer: cilium
+          nodeSelector.kubernetes\.io/arch: amd64
         setValueTemplates:
           image: "{{.IMAGE_FULLY_QUALIFIED_anafarg}}"
+          ingress.host: "{{.ANAFARG_HOST}}"
+          env.PROMETHEUS_EXTERNAL_URL: "{{.PROMETHEUS_EXTERNAL_URL}}"

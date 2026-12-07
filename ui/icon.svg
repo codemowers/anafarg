@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Anafarg</title>
+  <rect width="64" height="64" rx="14" fill="#1e3a8a"/>
+  <circle cx="34" cy="32" r="14" fill="none" stroke="#3b5bb5" stroke-width="8"/>
+  <circle cx="34" cy="32" r="14" fill="none" stroke="#93c5fd" stroke-width="8"
+          pathLength="100" stroke-dasharray="64 100" transform="rotate(-90 34 32)"/>
+  <path d="M20 18V42Q20 48 13 48" fill="none" stroke="#93c5fd" stroke-width="8" stroke-linecap="round"/>
+</svg>

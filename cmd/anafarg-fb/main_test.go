@@ -11,7 +11,7 @@ import (
 func TestBase(t *testing.T) {
 	cases := []struct{ in, base, vars string }{
 		{"https://a.example/public/-/lab/", "https://a.example/public/-/lab", ""},
-		{"https://a.example/d/tok/legacy", "https://a.example/d/tok", ""},
+		{"https://a.example/d/tok", "https://a.example/d/tok", ""},
 		{"https://a.example/dashboards/ns?var-namespace=monitoring&range=6h&x=1", "https://a.example/api/v1/dashboards/ns", "range=6h&var-namespace=monitoring"},
 	}
 	for _, tc := range cases {
@@ -44,32 +44,56 @@ func TestProgress(t *testing.T) {
 	}
 }
 
-func TestAssignDealsRoundRobin(t *testing.T) {
+func TestPlanKeepsDashboardsTogether(t *testing.T) {
+	str := func(turns [][]view) string {
+		var b strings.Builder
+		for _, turn := range turns {
+			b.WriteString("|")
+			for _, v := range turn {
+				b.WriteString(string(rune('a'+v.src)) + string(rune('1'+v.page)))
+			}
+		}
+		return b.String()
+	}
+	cases := []struct {
+		pages   []int
+		screens int
+		want    string
+	}{
+		// One screen: every page in turn.
+		{[]int{3, 1}, 1, "|a1|a2|a3|b1"},
+		// Two screens: a 3-page dashboard repeats its first page rather than
+		// sharing its last turn; small dashboards share a turn.
+		{[]int{3, 1, 1}, 2, "|a1a2|a3a1|b1c1"},
+		// A small dashboard that does not fit the leftover starts a turn,
+		// and a part-empty turn repeats its own views.
+		{[]int{1, 2, 1}, 2, "|a1a1|b1b2|c1c1"},
+		{[]int{1, 1, 1}, 3, "|a1b1c1"},
+		{[]int{2, 2}, 3, "|a1a2a1|b1b2b1"},
+	}
+	for _, tc := range cases {
+		if got := str(plan(tc.pages, tc.screens)); got != tc.want {
+			t.Errorf("plan(%v, %d) = %s, want %s", tc.pages, tc.screens, got, tc.want)
+		}
+	}
+}
+
+func TestAssignFollowsTheClock(t *testing.T) {
+	turns := plan([]int{3, 1, 1}, 2) // |a1a2|a3a1|b1c1
 	at := func(slot int64) time.Time { return time.Unix(slot*60, 0) }
-	// 2 screens, 3 dashboards: dealt 0,1 then 2,0 then 1,2.
-	want := [][2]int{{0, 1}, {2, 0}, {1, 2}}
-	for k, pair := range want {
-		for i := 0; i < 2; i++ {
-			idx, rotating, _, _ := assign(i, 2, 3, 0, at(int64(k)), time.Minute)
-			if idx != pair[i] || !rotating {
-				t.Fatalf("slot %d screen %d: got %d (rotating %v), want %d", k, i, idx, rotating, pair[i])
-			}
-		}
+	if v, rotating, _, _ := assign(1, turns, 0, at(1), time.Minute); v != (view{0, 0}) || !rotating {
+		t.Fatalf("slot 1 screen 1: %+v %v", v, rotating)
 	}
-	// As many screens as dashboards: each keeps its own, no rotation.
-	for k := int64(0); k < 3; k++ {
-		for i := 0; i < 3; i++ {
-			if idx, rotating, _, _ := assign(i, 3, 3, 0, at(k), time.Minute); idx != i || rotating {
-				t.Fatalf("3x3 slot %d screen %d: %d %v", k, i, idx, rotating)
-			}
-		}
+	if v, _, _, _ := assign(0, turns, 0, at(3), time.Minute); v != (view{0, 0}) {
+		t.Fatalf("turns wrap: %+v", v)
 	}
-	// Left/Right offsets wrap both ways.
-	if idx, _, _, _ := assign(0, 1, 3, -1, at(0), time.Minute); idx != 2 {
-		t.Fatalf("offset -1: %d", idx)
+	if v, _, _, _ := assign(0, turns, -1, at(0), time.Minute); v != (view{1, 0}) {
+		t.Fatalf("offset -1 wraps back: %+v", v)
 	}
-	// Slots align to the clock, so every machine agrees on the boundary.
-	_, _, start, end := assign(0, 1, 2, 0, time.Unix(90, 0), time.Minute)
+	if _, rotating, _, _ := assign(0, plan([]int{1, 1}, 2), 0, at(0), time.Minute); rotating {
+		t.Fatal("one turn does not rotate")
+	}
+	_, _, start, end := assign(0, turns, 0, time.Unix(90, 0), time.Minute)
 	if start.Unix() != 60 || end.Unix() != 120 {
 		t.Fatalf("slot %v-%v", start, end)
 	}

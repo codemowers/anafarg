@@ -27,16 +27,18 @@ type StateDef struct {
 
 // Family is one discovered metric family and its fixed chart.
 type Family struct {
-	Job      string  `json:"job"`
-	Name     string  `json:"name"`
-	Kind     string  `json:"type"`
-	Unit     string  `json:"unit,omitempty"`
-	Help     string  `json:"help,omitempty"`
-	Title    string  `json:"title,omitempty"`
-	Basis    string  `json:"basis,omitempty"`
-	Reason   string  `json:"reason,omitempty"`
-	Encoding string  `json:"encoding,omitempty"`
-	Scale    float64 `json:"scale,omitempty"`
+	MeanAvailable bool    `json:"meanAvailable"`
+	Untyped       bool    `json:"untyped,omitempty"`
+	Job           string  `json:"job"`
+	Name          string  `json:"name"`
+	Kind          string  `json:"type"`
+	Unit          string  `json:"unit,omitempty"`
+	Help          string  `json:"help,omitempty"`
+	Title         string  `json:"title,omitempty"`
+	Basis         string  `json:"basis,omitempty"`
+	Reason        string  `json:"reason,omitempty"`
+	Encoding      string  `json:"encoding,omitempty"`
+	Scale         float64 `json:"scale,omitempty"`
 	// Timestamp gauges render as relative age.
 	Timestamp bool `json:"timestamp,omitempty"`
 	// Runtime timestamps identify a boot or process lifetime.
@@ -118,7 +120,7 @@ var (
 	// displayUnit matches display units after stripping
 	// counter and histogram suffixes.
 	componentSuffix = regexp.MustCompile(`_(?:total|sum|count|bucket)$`)
-	displayUnit     = regexp.MustCompile(`_(bytes|bits|seconds|milliseconds|microseconds|nanoseconds|minutes|hours|days|years|ratio|percent|hertz|celsius|kelvin|volts|amperes|watts|joules|meters|grams)$`)
+	displayUnit     = regexp.MustCompile(`_(bytes|bits|seconds|milliseconds|microseconds|nanoseconds|minutes|hours|days|years|ratio|percent|hertz|celsius|kelvin|volts|amperes|watts|joules|meters|grams|dbm)$`)
 	stateName       = regexp.MustCompile(`_(?:status_phase|status_condition|state)$`)
 )
 
@@ -162,7 +164,7 @@ func Infer(job, name string, names map[string]bool, metadata map[string][]prom.M
 	if len(described) == 0 && (summaryComponent || createdComponent) {
 		described = metadata[parent]
 	}
-	f := &Family{Job: job, Name: name, Kind: KindUnsupported}
+	f := &Family{Job: job, Name: name, Kind: KindUnsupported, Untyped: len(types) == 0}
 	for _, e := range described {
 		if f.Help == "" {
 			f.Help = e.Help
@@ -183,7 +185,7 @@ func Infer(job, name string, names map[string]bool, metadata map[string][]prom.M
 	}
 	if f.Unit == "" {
 		if m := displayUnit.FindStringSubmatch(componentSuffix.ReplaceAllString(name, "")); m != nil {
-			f.Unit = m[1]
+			f.Unit = units.Normalize(m[1])
 		}
 	}
 	if summaryComponent && strings.HasSuffix(name, "_count") {
@@ -201,8 +203,10 @@ func Infer(job, name string, names map[string]bool, metadata map[string][]prom.M
 		f.Title, f.Basis = "Alert active duration", "Prometheus alert activation timestamp"
 	case names[name+"_bucket"]:
 		f.Kind, f.Encoding, f.Basis = KindHeatmap, "classic", "classic histogram bucket family"
+		f.MeanAvailable = names[name+"_sum"] && names[name+"_count"]
 	case only(types, "histogram"):
 		f.Kind, f.Encoding, f.Basis = KindHeatmap, "native", "histogram metadata; native samples expected"
+		f.MeanAvailable = true
 	case createdComponent:
 		f.Kind, f.Timestamp, f.Basis = KindLine, true, "family creation timestamp"
 	case summaryComponent && strings.HasSuffix(name, "_count"):
@@ -232,7 +236,7 @@ func Infer(job, name string, names map[string]bool, metadata map[string][]prom.M
 	default:
 		f.Reason = "no trustworthy type metadata or naming convention"
 	}
-	if f.Kind == KindLine && f.Unit == "seconds" && strings.HasSuffix(name, "_time_seconds") {
+	if f.Kind == KindLine && f.Unit == "seconds" && (strings.HasSuffix(name, "_time_seconds") || strings.HasSuffix(name, "_timestamp_seconds")) {
 		f.Timestamp = true
 	}
 	if f.Timestamp && (strings.HasSuffix(name, "_boot_time_seconds") || strings.HasSuffix(name, "_start_time_seconds")) {

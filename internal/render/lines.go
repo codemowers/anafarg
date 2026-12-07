@@ -112,8 +112,8 @@ func drawLines(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 
 	// Legend below the plot, unless a single series (value is in the header).
 	var items []legendItem
-	names := legendNames(raw)
-	if len(raw) > 1 {
+	names := legendNames(raw, fr.ExplicitLegend)
+	if len(raw) > 1 || fr.ExplicitLegend {
 		for i, l := range raw {
 			v := ""
 			if last, ok := l.Last(); ok {
@@ -123,6 +123,11 @@ func drawLines(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 				v = o.format(fr, last)
 			}
 			items = append(items, legendItem{names[i], v, l.Color, l.Dashed})
+		}
+	}
+	for _, band := range fr.Bands {
+		if band.Label != "" {
+			items = append(items, legendItem{band.Label, "", band.Color, false})
 		}
 	}
 	rows, hidden := legendLayout(items, w, 3)
@@ -178,6 +183,7 @@ func drawLines(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 	}
 	yOf := func(v float64) float64 { return plotTop + plotH - (v-lo)/(hi-lo)*plotH }
 
+	drawValueBands(c, fr.Bands, plotX-5, plotTop, 3, plotH, yOf, 1)
 	for i, v := range ticks {
 		ty := yOf(v)
 		if ty < plotTop-1 || ty > plotTop+plotH+1 {

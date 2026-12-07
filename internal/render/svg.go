@@ -132,6 +132,11 @@ func (s *SVG) Text(x, y float64, text string, size float64, fill string, anchor 
 	fmt.Fprintf(&s.buf, `<text x="%s" y="%s" font-size="%s"%s%s %s>%s</text>`, f(x), f(y), f(size), a, w, fillAttr(fill), html.EscapeString(text))
 }
 
+func (s *SVG) Link(href string) {
+	fmt.Fprintf(&s.buf, `<a href="%s" target="_blank" rel="noopener noreferrer" style="text-decoration:underline">`, html.EscapeString(href))
+	s.open = append(s.open, "</a>")
+}
+
 func (s *SVG) Begin(class string, attrs map[string]string) {
 	s.buf.WriteString("<g")
 	if class != "" {

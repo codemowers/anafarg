@@ -277,6 +277,13 @@ func (c *compiler) family(job, name string) (*catalog.Family, error) {
 		return nil, &missingMetricError{job: job, name: name}
 	}
 	if f.Kind == catalog.KindUnsupported {
+		// An explicit numeric mapping supplies the interpretation missing
+		// from untyped scalar metadata. Counters and histograms stay typed.
+		if f.Untyped && c.req.Spec.Render == "duration" && c.req.Spec.Duration != nil {
+			copy := *f
+			copy.Kind = catalog.KindLine
+			return &copy, nil
+		}
 		return nil, errf("metric %s in job %s is unsupported: %s", name, job, f.Reason)
 	}
 	return f, nil
@@ -408,7 +415,9 @@ func (c *compiler) base(job, name string, match map[string]v1alpha1.Matcher, vie
 		// Timestamp gauges chart the age of the timestamp at each scrape.
 		// timestamp() uses the sample's own time, so a step finer than the
 		// scrape interval repeats the value instead of adding staleness.
-		if f.Timestamp && view != "latest" && c.req.Spec.Render != "runtime" && (!(f.Runtime || f.Activity) || c.req.Spec.Render == "line" || c.req.Spec.Render == "area") {
+		if f.Timestamp && c.req.Spec.Render == "countdown" {
+			expr = fmt.Sprintf("(%s > 0) - time()", sel)
+		} else if f.Timestamp && view != "latest" && c.req.Spec.Render != "runtime" && (!(f.Runtime || f.Activity) || c.req.Spec.Render == "line" || c.req.Spec.Render == "area") {
 			expr = fmt.Sprintf("timestamp(%s) - %s", sel, sel)
 			c.plan.Age = true
 		}
@@ -430,6 +439,9 @@ func (c *compiler) base(job, name string, match map[string]v1alpha1.Matcher, vie
 // buckets and native histograms pool observations before the final statistic.
 func (c *compiler) histogramStatistic(job string, f *catalog.Family, match map[string]v1alpha1.Matcher, view string) (string, error) {
 	spec := c.req.Spec
+	if view == "mean" && f.Encoding == "classic" && !f.MeanAvailable {
+		return "", errf("average is unavailable: this histogram does not expose both _sum and _count")
+	}
 	if spec.Aggregate != nil && spec.Aggregate.Op != "sum" {
 		return "", errf("histogram statistics require sum aggregation to pool observations")
 	}
@@ -613,6 +625,9 @@ func Compile(req *Request) (*Plan, error) {
 		if spec.Render == "runtime" && !f.Timestamp {
 			return nil, errf("runtime rendering requires a timestamp metric")
 		}
+		if spec.Render == "countdown" && (!f.Timestamp || spec.View != "" || spec.Aggregate != nil) {
+			return nil, errf("countdown rendering requires an unaggregated timestamp metric")
+		}
 		if f.Kind == catalog.KindHeatmap && (spec.View == "mean" || spec.View == "quantile") {
 			// Pool distributions before calculating a mean or quantile, never after.
 		} else if kind == catalog.KindState && spec.Aggregate != nil && f.StateLabel != "" {
@@ -755,7 +770,7 @@ func Compile(req *Request) (*Plan, error) {
 		p.Unit = spec.Unit
 	}
 	p.Unit = units.Normalize(p.Unit)
-	if spec.View == "latest" || p.Kind == catalog.KindInfo {
+	if spec.View == "latest" || p.Kind == catalog.KindInfo || spec.Render == "countdown" {
 		p.Instant = true
 	}
 	if e := spec.Enrich; e != nil {
@@ -768,11 +783,23 @@ func Compile(req *Request) (*Plan, error) {
 				return nil, errf("invalid enrich label %q", l)
 			}
 		}
-		sel, err := c.selector(job, e.Info, nil, nil)
-		if err != nil {
-			return nil, err
+		sources := e.Sources
+		if e.Info != "" {
+			sources = []v1alpha1.FamilyRef{{Job: job, Name: e.Info}}
 		}
-		p.Enrich = &EnrichPlan{Expr: sel + " == 1", Keys: e.Keys, Labels: e.Labels}
+		var expressions []string
+		for _, source := range sources {
+			sourceJob := source.Job
+			if sourceJob == "" {
+				sourceJob = job
+			}
+			sel, err := c.selector(sourceJob, source.Name, nil, nil)
+			if err != nil {
+				return nil, err
+			}
+			expressions = append(expressions, sel+" == 1")
+		}
+		p.Enrich = &EnrichPlan{Expr: strings.Join(expressions, " or "), Keys: e.Keys, Labels: e.Labels}
 	}
 	for label, values := range req.Vars {
 		if len(values) == 0 || c.filtered[label] {

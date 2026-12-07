@@ -2,7 +2,7 @@ import { seriesRoles } from "./chart-schema.js";
 // Anafarg browser library: panel and dashboard views with hover, and the
 // <anafarg-chart> / <anafarg-dashboard> custom elements for embedders such as
 // Driftmower. No dependencies, no build step. Charts arrive as server-rendered
-// SVG (the same renderer produces PNG, MJPEG and framebuffer output); this
+// SVG (the same renderer draws anafarg-fb wall screens); this
 // file adds layout, refresh, controls and hover on top.
 
 // ---------- formatting (mirrors internal/units) ----------
@@ -203,8 +203,8 @@ export class Client {
 export const PANEL_CSS = `
 .anafarg-panel { position: relative; min-width: 0; border-radius: 14px; }
 .anafarg-detail { position:absolute;right:12px;top:10px;z-index:3;font:16px Inter,sans-serif;padding:0 4px;background:var(--panel,#fff);color:var(--muted,#4b5563); }
-.anafarg-panel:has(.anafarg-detail) > svg text { cursor:pointer; }
 .anafarg-panel.selectable { touch-action: pan-y; user-select: none; }
+.anafarg-panel > svg text, .anafarg-panel .note, .anafarg-tip { user-select: text; cursor: text; }
 .anafarg-markers { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .anafarg-marker { position: absolute; pointer-events: none; border-left: 2px solid var(--accent, #1e3a8a); }
 .anafarg-selection { position: absolute; pointer-events: none; background: var(--accent, #1e3a8a); opacity: .2; display: none; }
@@ -214,7 +214,7 @@ export const PANEL_CSS = `
 .anafarg-panel.dim .series:not(.hot) { opacity: .28; }
 .anafarg-panel .skeleton { position: absolute; inset: 0; }
 .anafarg-panel .skeleton::after { content: attr(data-title); position: absolute; left: 14px; top: 13px; font: 500 13px Inter, ui-sans-serif, system-ui, sans-serif; color: var(--muted, #4b5563); }
-.anafarg-panel .note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; color: var(--muted, #4b5563); font: 13px Inter, ui-sans-serif, system-ui, sans-serif; }
+.anafarg-panel .note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 6px; padding: 24px; text-align: center; overflow: auto; overflow-wrap: anywhere; color: var(--muted, #4b5563); font: 13px Inter, ui-sans-serif, system-ui, sans-serif; }
 /* Division lines in the gaps form one connected grid, inset only where
    they meet the dashboard edges or a heading (see DashboardView.dividers). */
 .anafarg-dash .anafarg-body { position: relative; }
@@ -223,7 +223,7 @@ export const PANEL_CSS = `
 .anafarg-panel .note.forbidden b { color: var(--muted, #4b5563); }
 .anafarg-panel .note.error b { color: var(--danger, #e7000b); }
 .anafarg-cross { position: absolute; width: 1px; pointer-events: none; background: var(--muted, #4b5563); opacity: .45; display: none; }
-.anafarg-tip { position: absolute; z-index: 10; pointer-events: none; display: none; min-width: 160px; max-width: 360px; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 Inter, ui-sans-serif, system-ui, sans-serif; color: var(--text, #202936); background: var(--panel, #fff); border: 1px solid var(--border, #c3ccd7); box-shadow: 0 6px 24px rgba(0,0,0,.14); }
+.anafarg-tip { position: absolute; z-index: 10; pointer-events: auto; display: none; min-width: 160px; max-width: 360px; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 Inter, ui-sans-serif, system-ui, sans-serif; color: var(--text, #202936); background: var(--panel, #fff); border: 1px solid var(--border, #c3ccd7); box-shadow: 0 6px 24px rgba(0,0,0,.14); }
 .anafarg-tip .t { color: var(--muted, #4b5563); margin-bottom: 4px; }
 .anafarg-tip .r { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 .anafarg-tip .r i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
@@ -311,6 +311,35 @@ export function selectFrame(frame, group) {
   return out;
 }
 
+// Preserve the actual expressions and chart window when opening Prometheus.
+export function prometheusQueryURL(base, expressions, range, end) {
+  if (!base || !expressions?.length) return "";
+  try {
+    const url = new URL(base);
+    if (!["http:", "https:"].includes(url.protocol)) return "";
+    url.pathname = url.pathname.replace(/\/$/, "") + "/query";
+    url.search = ""; url.hash = "";
+    for (const [i, expression] of expressions.entries()) {
+      url.searchParams.set("g" + i + ".expr", expression);
+      url.searchParams.set("g" + i + ".tab", "graph");
+      if (range) url.searchParams.set("g" + i + ".range_input", range);
+      if (end) url.searchParams.set("g" + i + ".end_input", new Date(end).toISOString());
+    }
+    return url.href;
+  } catch { return ""; }
+}
+
+// Instance labels are navigation to exporters, never executable URL schemes.
+export function instanceLink(value, urls = {}, text = value) {
+  const raw = urls?.[value] || value;
+  try {
+    if (!raw || /[\s]/.test(raw)) throw new Error("Invalid instance URL");
+    const url = new URL(raw.includes("://") ? raw : "http://" + raw);
+    if (!["http:", "https:"].includes(url.protocol) || !url.hostname || url.username || url.password) throw new Error("Invalid exporter URL");
+    return el("a", { href: url.href, target: "_blank", rel: "noopener noreferrer", text, title: "Open exporter " + value, style: { textDecoration: "underline" } });
+  } catch { return el("span", { text }); }
+}
+
 export class PanelView {
   // opts: client, path (panel JSON path), params() -> [[k,v]], height, title,
   // theme(), onAuth(err)
@@ -338,7 +367,7 @@ export class PanelView {
       this.root.addEventListener("keydown", (e) => { if (e.key === "Escape") { this.cancelSelection(); this.markTime(null); } });
     }
     this.data = null;
-    this.root.addEventListener("mousemove", (e) => this.hover(e));
+    this.root.addEventListener("mousemove", (e) => { if (!this.tip.contains(e.target)) this.hover(e); });
     this.root.addEventListener("mouseleave", () => this.unhover());
     if (opts.detailURL) {
       const link = el("a", { class: "anafarg-detail", href: opts.detailURL(), text: "↗", title: "Open chart details", "aria-label": "Open chart details" });
@@ -347,6 +376,7 @@ export class PanelView {
       this.root.append(link);
       this.root.addEventListener("click", (e) => {
         if (e.target.closest("a")) return;
+        if (!getSelection()?.isCollapsed) return;
         const p = this.plotPoint(e);
         if (p && p.x >= p.g.x && p.x <= p.g.x+p.g.w && p.y >= p.g.y && p.y <= p.g.y+p.g.h) return;
         // Titles, legends and overflow counts open the full panel. Plot
@@ -379,6 +409,14 @@ export class PanelView {
 
   show(data) {
     if (this.drag) return;
+    if (data.frame?.error) {
+      const error = data.frame.error;
+      const titles = { forbidden: "No access", config: "Chart configuration error", upstream: "Prometheus unavailable", limit: "Too much data", scope: "Not in this cluster", unavailable: "Unavailable", input: "Choose a value" };
+      this.note(titles[error.kind] || "Unavailable", error.message, error.kind === "forbidden" ? "forbidden" : "error");
+      this.data = data;
+      this.opts.onData?.(data);
+      return;
+    }
     if (data.frame?.display) {
       const lines = new Map((data.frame.lines || []).map((line) => [line.key,line]));
       data.frame.history = data.frame.display.map((item) => item.line || lines.get(item.key)).filter(Boolean);
@@ -474,7 +512,7 @@ export class PanelView {
   }
 
   beginSelection(e) {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || e.target.closest("a, text, .note, .anafarg-tip")) return;
     const p = this.plotPoint(e);
     if (!p || p.x < p.g.x || p.x > p.g.x + p.g.w || p.y < p.g.y || p.y > p.g.y + p.g.h) return;
     this.drag = { ...p, pointer: e.pointerId, from: p.x, to: p.x };
@@ -581,7 +619,7 @@ export class PanelView {
         }
         if (seg.to < f.end) rows.push({ color: "transparent", name: "Observed until", text: formatTime(seg.to) });
       } else {
-        rows.push({ color, name: row.name, text: seg ? seg.state : "no sample" });
+        rows.push({ color, name: row.name, labels: row.labels, text: seg ? seg.state : "no sample" });
         if (seg) {
           rows.push({ color: "transparent", name: "Observed since", text: formatTime(seg.from) });
           rows.push({ color: "transparent", name: "Duration", text: duration((seg.to - seg.from) / 1000) });
@@ -592,7 +630,7 @@ export class PanelView {
       const b = Math.floor((g.y + g.h - y) / (g.h / nb));
       const ti = h.times.findIndex((tt) => tt >= t);
       if (b < 0 || b >= nb || ti < 0) return this.unhover();
-      const lo = b === 0 ? h.lower : h.bounds[b - 1], hi = b < h.bounds.length ? h.bounds[b] : Infinity;
+      const lo = b === 0 ? (h.underflow ? -Infinity : h.lower) : h.bounds[b - 1], hi = b < h.bounds.length ? h.bounds[b] : Infinity;
       const range = formatValue(lo, h.boundUnit) + " … " + formatValue(hi, h.boundUnit);
       const rate = t < h.times[ti] - f.step ? -1 : h.rates[ti][b];
       title = formatTime(h.times[ti]);
@@ -605,14 +643,14 @@ export class PanelView {
     this.cross.style.top = (g.y * sx) + "px";
     this.cross.style.height = (g.h * sx) + "px";
     this.tip.replaceChildren(el("div", { class: "t", text: title }), ...rows.slice(0, 14).map((row) =>
-      el("div", { class: "r" }, el("i", { style: { background: row.color } }), el("span", { text: row.name, style: row.hot ? { fontWeight: 500 } : {} }),
+      el("div", { class: "r" }, el("i", { style: { background: row.color } }), (row.labels?.instance && row.name.includes(row.labels.instance) ? instanceLink(row.labels.instance, f.instanceURLs, row.name) : el("span", { text: row.name, style: row.hot ? { fontWeight: 500 } : {} })),
         el("b", { text: row.text ?? (f.age ? ageDuration(row.value) + " ago" : formatValue(row.value, f.unit, f.perSecond, f.timestamp)), title: f.timestamp && row.value != null ? exactTime(row.value) : null }))));
     const detail = rows.find((row) => row.hot) || rows[0];
     if (f.joinKeys?.length && detail.labels) {
       this.tip.append(el("div", { class: "t", text: detail.name, style: { marginTop: "6px" } }));
       for (const key of f.joinKeys) {
         const value = detail.labels[key];
-        if (value) this.tip.append(el("div", { class: "r" }, el("span", { text: key }), el("b", { text: value })));
+        if (value) this.tip.append(el("div", { class: "r" }, el("span", { text: key }), (key === "instance" ? instanceLink(value, f.instanceURLs) : el("b", { text: value }))));
       }
     }
     if (f.timestamp && rows.length === 1 && rows[0].value != null) this.tip.append(el("div", { class: "t", text: exactTime(rows[0].value) }));

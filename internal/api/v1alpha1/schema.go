@@ -7,10 +7,11 @@ import (
 
 // EnumValues is shared by runtime validation, CRD generation and explorer options.
 var EnumValues = map[string][]string{
+	"ChartSpec.timeAxis":      {"absolute", "relative"},
 	"FamilyRef.type":          {"rate", "line", "heatmap", "state", "info"},
 	"ChartSpec.referenceView": {"overlay", "strip", "adaptive"},
 	"ChartSpec.view":          {"cumulative", "latest", "mean", "quantile"},
-	"ChartSpec.render":        {"auto", "line", "area", "table", "state", "heatmap", "runtime", "gauge", "duration"},
+	"ChartSpec.render":        {"auto", "line", "area", "table", "state", "heatmap", "runtime", "gauge", "duration", "countdown"},
 	"SeriesRef.role":          presentation.Roles,
 	"Aggregate.op":            {"sum", "avg", "min", "max", "count"},
 	"Combine.op":              {"difference", "ratio", "sum"},
@@ -37,5 +38,6 @@ var RenderModes = []RenderMode{
 	{Name: "state", Label: "State timeline", Families: []string{"state"}},
 	{Name: "duration", Label: "Value durations", Families: []string{"line"}},
 	{Name: "runtime", Label: "Runtime epochs", Timestamp: true},
+	{Name: "countdown", Label: "Time remaining", Timestamp: true},
 	{Name: "gauge", Label: "Gauge", Meters: true},
 }

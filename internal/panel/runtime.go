@@ -182,7 +182,7 @@ func buildTimestampIntervals(in *Input, f *frame.Frame) {
 		}
 		groups[life.group] = append(groups[life.group], life)
 	}
-	st := &frame.States{Runtime: !activity}
+	st := &frame.States{Runtime: in.Plan.Family.Runtime && !activity}
 	for _, key := range sortedRuntimeKeys(groups) {
 		group := groups[key]
 		sort.Slice(group, func(i, j int) bool {
@@ -220,6 +220,16 @@ func buildTimestampIntervals(in *Input, f *frame.Frame) {
 				lanes[i].Current = "active"
 			}
 			st.Rows = append(st.Rows, lanes[i])
+		}
+	}
+	sets := make([]map[string]string, len(st.Rows))
+	for i, row := range st.Rows {
+		sets[i] = row.Labels
+	}
+	f.Warnings = append(f.Warnings, enrich(in.Plan.Enrich, in.Info, sets)...)
+	for i, name := range names(sets, in.Job, in.Spec.Legend, f.Title) {
+		if activity || !in.Plan.Family.Runtime || (sets[i]["pod"] == "" && sets[i]["node"] == "") {
+			st.Rows[i].Name = name
 		}
 	}
 	if activity {

@@ -10,7 +10,8 @@ import (
 
 // Options control one rendering.
 type Options struct {
-	HideHeader bool // Explorer supplies one HTML title with inline metric type.
+	RelativeTime bool
+	HideHeader   bool // Explorer supplies one HTML title with inline metric type.
 	// Aligned reserves the same label gutter for time plots during triage.
 	Aligned bool
 	Theme   Theme
@@ -78,12 +79,22 @@ func (o Options) axisFormat(fr *frame.Frame, v float64) string {
 
 // DrawFrame draws one panel into the box and returns its plot geometry.
 func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometry {
+	o.RelativeTime = fr.TimeAxis == "relative"
+	if len(fr.InstanceURLs) > 0 {
+		c = instanceCanvas{Canvas: c, urls: fr.InstanceURLs}
+	}
 	t := o.Theme
 	c.Begin("panel", map[string]string{"id": fr.ID})
 	defer c.End()
 	// No box: panels sit on the page background; dashboards draw
 	// detached division lines between them.
 
+	headerHeight := 24.0
+	if o.HideHeader {
+		headerHeight = 0
+	} else if strings.TrimSpace(fr.Description) != "" {
+		headerHeight += 16
+	}
 	titleW := 0.0
 	right := x + w - pad
 	if !o.HideHeader {
@@ -94,7 +105,7 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 			noteColor = t.Warning
 		}
 		value := ""
-		if fr.Error == nil && len(fr.Lines) == 1 && fr.Heatmap == nil {
+		if fr.Error == nil && len(fr.Lines) == 1 && fr.Heatmap == nil && fr.Kind != "countdown" {
 			if v, ok := fr.Lines[0].Last(); ok {
 				if fr.Lines[0].Mirrored() {
 					v = math.Abs(v)
@@ -113,6 +124,9 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 		}
 		c.Text(x+pad, y+pad+11, Ellipsize(fr.Title, titleSize, Medium, w-2*pad), titleSize, t.Text, Start, Medium)
 
+		if fr.Description != "" {
+			c.Text(x+pad, y+pad+27, Ellipsize(strings.Join(strings.Fields(fr.Description), " "), 11, Regular, w-2*pad), 11, t.Muted, Start, Regular)
+		}
 	}
 
 	if fr.NoMatch && fr.Error == nil && fr.NoData != nil {
@@ -136,10 +150,6 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 		}
 		return Geometry{}
 	}
-	headerHeight := 24.0
-	if o.HideHeader {
-		headerHeight = 0
-	}
 	bx, by := x+pad, y+pad+headerHeight
 	bw, bh := w-2*pad, h-pad-headerHeight-pad+4
 	if fr.Error != nil {
@@ -147,6 +157,9 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 		return Geometry{}
 	}
 	switch {
+	case fr.Kind == "countdown":
+		drawCountdown(c, fr, bx, by, bw, bh, o)
+		return Geometry{}
 	case fr.Meters != nil:
 		if fr.Kind == "gauges" {
 			drawGauges(c, fr, bx, by, bw, bh, o)

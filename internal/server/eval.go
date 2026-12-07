@@ -330,6 +330,27 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 	if plan.OutOfScope != "" {
 		return errorFrame(id, plan.Title, frame.ErrOutOfScope, plan.OutOfScope+".", p.Now)
 	}
+	decorate := func(result *frame.Frame) *frame.Frame {
+		if result == nil {
+			return nil
+		}
+		result.PrometheusExternalURL = s.externalPrometheus(ref)
+		result.Queries = nil
+		for _, query := range plan.Queries {
+			name := query.Legend
+			if name == "" {
+				name = plan.Title
+			}
+			if query.MeterPart != "" {
+				name += " · " + query.MeterPart
+			}
+			result.Queries = append(result.Queries, frame.QueryLink{Title: name, Expr: query.Expr})
+		}
+		if plan.Enrich != nil {
+			result.Queries = append(result.Queries, frame.QueryLink{Title: "Joined labels", Expr: plan.Enrich.Expr})
+		}
+		return result
+	}
 	// A stale frame contains enrichment and presentation as well as query
 	// results. Its identity must include the entire view and access boundary.
 	keyData, err := json.Marshal(struct {
@@ -343,7 +364,7 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 		Step     time.Duration
 	}{spec, plan, v.Scope, v.Identity.Key(), style, p.Vars, p.Range, step})
 	if err != nil {
-		return errorFrame(id, title, frame.ErrConfig, err.Error(), p.Now)
+		return decorate(errorFrame(id, title, frame.ErrConfig, err.Error(), p.Now))
 	}
 	cacheKey := fmt.Sprintf("%s\x00%s\x00%x", ref, id, sha256.Sum256(keyData))
 	if p.Fixed {
@@ -365,6 +386,7 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 			} else {
 				series, w, err = s.Engine.Range(gctx, source, src.Client, q.Expr, p.Range, step, plan.Window, p.Now)
 			}
+			logPrometheusQuery(gctx, id, source, q.Expr, plan.Instant, p.Now.Add(-p.Range), p.Now, err)
 			results[i] = series
 			wmu.Lock()
 			warnings = append(warnings, w...)
@@ -375,6 +397,7 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 	if plan.Enrich != nil {
 		g.Go(func() error {
 			series, _, err := s.Engine.Instant(gctx, source, src.Client, plan.Enrich.Expr, p.Now, time.Minute)
+			logPrometheusQuery(gctx, id, source, plan.Enrich.Expr, true, p.Now, p.Now, err)
 			info = series
 			return err
 		})
@@ -382,19 +405,19 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 	if err := g.Wait(); err != nil {
 		var le *engine.LimitError
 		if errors.As(err, &le) {
-			return errorFrame(id, plan.Title, frame.ErrLimit, err.Error(), p.Now)
+			return decorate(errorFrame(id, plan.Title, frame.ErrLimit, err.Error(), p.Now))
 		}
 		if last := s.last.get(cacheKey); last != nil {
 			stale := *last
 			stale.Stale = true
 			stale.Warnings = append(append([]string{}, last.Warnings...), err.Error())
-			return &stale
+			return decorate(&stale)
 		}
 		var pe *prom.Error
 		if errors.As(err, &pe) && pe.ErrorType == "bad_data" {
-			return errorFrame(id, plan.Title, frame.ErrConfig, err.Error(), p.Now)
+			return decorate(errorFrame(id, plan.Title, frame.ErrConfig, err.Error(), p.Now))
 		}
-		return errorFrame(id, plan.Title, frame.ErrUpstream, err.Error(), p.Now)
+		return decorate(errorFrame(id, plan.Title, frame.ErrUpstream, err.Error(), p.Now))
 	}
 	var runtime panel.RuntimeMetadata
 	if plan.Family != nil && !plan.Family.Activity && (plan.Family.Runtime || spec.Render == "runtime") && !plan.Age && !plan.Instant {
@@ -407,24 +430,10 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 		ID: id, Spec: spec, Plan: plan, Results: results, Info: info, Runtime: runtime, Style: style,
 		Job: firstJobOf(spec, cat), Start: end.Add(-p.Range), End: end, Step: step, Now: p.Now,
 	})
-	fr.PrometheusExternalURL = s.externalPrometheus(ref)
-	if fr.PrometheusExternalURL != "" {
-		for _, q := range plan.Queries {
-			name := q.Legend
-			if name == "" {
-				name = fr.Title
-			}
-			if q.MeterPart != "" {
-				name += " · " + q.MeterPart
-			}
-			fr.Queries = append(fr.Queries, frame.QueryLink{Title: name, Expr: q.Expr})
-		}
-		if plan.Enrich != nil {
-			fr.Queries = append(fr.Queries, frame.QueryLink{Title: "Joined labels", Expr: plan.Enrich.Expr})
-		}
-	}
+	fr.InstanceURLs = instanceURLs(spec, cat, results)
 	fr.Warnings = append(fr.Warnings, warnings...)
 	fr.Scoped = !v.Scope.All && tenantScoped(spec, cat)
+	decorate(fr)
 	s.last.put(cacheKey, fr)
 	return fr
 }

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/neurlang/wayland/wl"
 	"github.com/neurlang/wayland/wlclient"
@@ -32,6 +33,11 @@ type Display struct {
 	seat     *wl.Seat
 	keyboard *wl.Keyboard
 	pointer  *wl.Pointer
+
+	// idleManager is the compositor's idle inhibitor factory, if any;
+	// with keepAwake every window gets an inhibitor.
+	idleManager *idleInhibitManager
+	keepAwake   bool
 
 	mu      sync.Mutex
 	outputs map[*wl.Output]*outputInfo
@@ -73,6 +79,11 @@ type Window struct {
 	fullscreen       bool
 	configured       bool
 	buffers          [2]*shmBuffer
+	// Pointer position in surface pixels, and until when the exit button
+	// shows after the pointer last moved.
+	px, py    float64
+	exitUntil time.Time
+	exitTimer *time.Timer
 
 	changed   chan struct{}
 	closed    chan struct{}
@@ -187,6 +198,7 @@ func (d *Display) OpenWindow(m *Monitor, fullscreen bool, fallbackW, fallbackH i
 	d.windows[w.surface] = w
 	d.mu.Unlock()
 	wlclient.SurfaceAddListener(w.surface, w.enterOutput, w.leaveOutput)
+	d.inhibitWindow(w.surface)
 	if w.xdgSurface, err = d.wmBase.GetSurface(w.surface); err != nil {
 		return nil, err
 	}
@@ -263,6 +275,8 @@ func (d *Display) HandleRegistryGlobal(ev wl.RegistryGlobalEvent) {
 	case "wl_seat":
 		d.seat = wlclient.RegistryBindSeatInterface(d.registry, ev.Name, 1)
 		wlclient.SeatAddListener(d.seat, d)
+	case "zwp_idle_inhibit_manager_v1":
+		d.idleManager = bindIdleInhibitManager(d.registry, ev.Name)
 	}
 }
 
@@ -383,7 +397,9 @@ func send(ch chan int, v int) {
 
 // pointerListener: windows have no title bar, so pressing the left button
 // anywhere starts a compositor-managed move; a double click toggles
-// fullscreen like F.
+// fullscreen like F. Moving the pointer shows an exit button in the
+// top-right corner of the window under it for exitShow; clicking it quits
+// like Esc.
 type pointerListener struct {
 	d        *Display
 	lastDown uint32 // time of the last left press, ms
@@ -393,8 +409,21 @@ const btnLeft = 0x110 // BTN_LEFT from linux/input-event-codes.h
 
 func (p *pointerListener) HandlePointerEnter(ev wl.PointerEnterEvent) {
 	p.d.mu.Lock()
-	p.d.hover = p.d.windows[ev.Surface]
+	w := p.d.windows[ev.Surface]
+	p.d.hover = w
 	p.d.mu.Unlock()
+	if w != nil {
+		w.pointerAt(float64(ev.SurfaceX), float64(ev.SurfaceY))
+	}
+}
+
+func (p *pointerListener) HandlePointerMotion(ev wl.PointerMotionEvent) {
+	p.d.mu.Lock()
+	w := p.d.hover
+	p.d.mu.Unlock()
+	if w != nil {
+		w.pointerAt(float64(ev.SurfaceX), float64(ev.SurfaceY))
+	}
 }
 
 func (p *pointerListener) HandlePointerButton(ev wl.PointerButtonEvent) {
@@ -407,6 +436,10 @@ func (p *pointerListener) HandlePointerButton(ev wl.PointerButtonEvent) {
 	if w == nil {
 		return
 	}
+	if w.onExit() {
+		p.d.Close()
+		return
+	}
 	if p.lastDown != 0 && ev.Time-p.lastDown < 400 {
 		p.lastDown = 0
 		w.toggleFullscreen()
@@ -417,7 +450,6 @@ func (p *pointerListener) HandlePointerButton(ev wl.PointerButtonEvent) {
 }
 
 func (p *pointerListener) HandlePointerLeave(wl.PointerLeaveEvent)               {}
-func (p *pointerListener) HandlePointerMotion(wl.PointerMotionEvent)             {}
 func (p *pointerListener) HandlePointerAxis(wl.PointerAxisEvent)                 {}
 func (p *pointerListener) HandlePointerFrame(wl.PointerFrameEvent)               {}
 func (p *pointerListener) HandlePointerAxisSource(wl.PointerAxisSourceEvent)     {}
@@ -426,6 +458,81 @@ func (p *pointerListener) HandlePointerAxisDiscrete(wl.PointerAxisDiscreteEvent)
 func (p *pointerListener) HandlePointerAxisValue120(wl.PointerAxisValue120Event) {}
 
 // ---------- Window ----------
+
+const (
+	exitShow   = 3 * time.Second
+	exitSize   = 44 // surface pixels
+	exitMargin = 12
+)
+
+// pointerAt records the pointer position and shows the exit button; the
+// screen redraws when the button appears and when it hides again.
+func (w *Window) pointerAt(x, y float64) {
+	w.mu.Lock()
+	w.px, w.py = x, y
+	visible := time.Now().Before(w.exitUntil)
+	w.exitUntil = time.Now().Add(exitShow)
+	if w.exitTimer == nil {
+		w.exitTimer = time.AfterFunc(exitShow+50*time.Millisecond, w.signal)
+	} else {
+		w.exitTimer.Reset(exitShow + 50*time.Millisecond)
+	}
+	w.mu.Unlock()
+	if !visible {
+		w.signal()
+	}
+}
+
+// exitRect is the exit button in surface pixels. Callers hold w.mu.
+func (w *Window) exitRect() image.Rectangle {
+	x := w.width - exitMargin - exitSize
+	return image.Rect(x, exitMargin, x+exitSize, exitMargin+exitSize)
+}
+
+// onExit reports whether the pointer is on the visible exit button.
+func (w *Window) onExit() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return time.Now().Before(w.exitUntil) && image.Pt(int(w.px), int(w.py)).In(w.exitRect())
+}
+
+// drawExit draws the exit button into an XRGB8888 buffer of the given
+// width at n device pixels per surface pixel: a dark translucent square
+// with a white cross, lighter while the pointer is on it.
+func drawExit(data []byte, width int, r image.Rectangle, n int, hot bool) {
+	r = image.Rect(r.Min.X*n, r.Min.Y*n, r.Max.X*n, r.Max.Y*n)
+	size := r.Dx()
+	inset, thick := size*3/10, max(2, 3*n)
+	keep, add := 40, 0 // percent of the background kept, and grey added
+	if hot {
+		keep, add = 30, 90
+	}
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			i := (y*width + x) * 4
+			if i < 0 || i+3 >= len(data) || x >= width {
+				continue
+			}
+			dx, dy := x-r.Min.X, y-r.Min.Y
+			cross := dx >= inset && dx < size-inset && dy >= inset && dy < size-inset &&
+				(abs(dx-dy) <= thick/2 || abs(dx+dy-(size-1)) <= thick/2)
+			for c := 0; c < 3; c++ {
+				if cross {
+					data[i+c] = 0xff
+				} else {
+					data[i+c] = byte(int(data[i+c])*keep/100 + add)
+				}
+			}
+		}
+	}
+}
+
+func abs(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
 
 // HandleToplevelConfigure records the size the compositor asks for. Zero
 // means the client chooses: the windowed size, e.g. after leaving
@@ -546,10 +653,14 @@ func (w *Window) Scale() float64 {
 	return best
 }
 
-// Size reports the window size in device pixels.
+// Size reports the window size in device pixels, or zero until the
+// compositor has configured it, so no frame is drawn at a guessed size.
 func (w *Window) Size() (int, int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if !w.configured {
+		return 0, 0
+	}
 	n := w.bufferScale()
 	return w.width * n, w.height * n
 }
@@ -601,6 +712,8 @@ func (w *Window) Show(img image.Image) {
 	w.mu.Lock()
 	n := w.bufferScale()
 	width, height, ok := w.width*n, w.height*n, w.configured
+	exit, exitRect := time.Now().Before(w.exitUntil), w.exitRect()
+	hot := exit && image.Pt(int(w.px), int(w.py)).In(exitRect)
 	w.mu.Unlock()
 	if !ok || width <= 0 || height <= 0 {
 		return
@@ -645,6 +758,9 @@ func (w *Window) Show(img image.Image) {
 			// XRGB8888 little endian is B, G, R, X in memory.
 			dst[x*4], dst[x*4+1], dst[x*4+2], dst[x*4+3] = src[x*4+2], src[x*4+1], src[x*4], 0xff
 		}
+	}
+	if exit {
+		drawExit(b.data, width, exitRect, n, hot)
 	}
 	b.busy = true
 	if n > 1 {

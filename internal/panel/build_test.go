@@ -211,3 +211,39 @@ func TestRuntimeSlices(t *testing.T) {
 		t.Fatal("latest lifetime must be green, previous yellow")
 	}
 }
+
+func TestAutomaticFriendlyNames(t *testing.T) {
+	sets := []map[string]string{
+		{"name": "Kitchen", "hostname": "clock-kitchen", "instance": "10.0.0.1:80"},
+		{"hostname": "clock-study", "instance": "10.0.0.2:80"},
+		{"instance": "10.0.0.3:80"},
+	}
+	for _, hints := range [][]string{nil, {"name", "hostname", "instance"}} {
+		got := names(sets, nil, hints, "clock")
+		want := []string{"Kitchen", "clock-study", "10.0.0.3:80"}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("%d: %q, want %q", i, got[i], want[i])
+			}
+		}
+	}
+	sets[1]["name"] = "Kitchen"
+	if got := names(sets, nil, nil, "clock"); got[0] != "clock-kitchen" || got[1] != "clock-study" {
+		t.Fatalf("duplicate names need unique hostnames: %v", got)
+	}
+	sets[1]["hostname"] = "clock-kitchen"
+	if got := names(sets, nil, nil, "clock"); got[0] != "10.0.0.1:80" || got[1] != "10.0.0.2:80" {
+		t.Fatalf("duplicate hostnames need instances: %v", got)
+	}
+}
+
+func TestInstanceOnlyWhenItDistinguishesSeries(t *testing.T) {
+	sets := []map[string]string{{"instance": "one", "device": "sda"}, {"instance": "two", "device": "sdb"}}
+	if got := names(sets, nil, nil, "disk"); got[0] != "sda" || got[1] != "sdb" {
+		t.Fatalf("redundant instance shown: %v", got)
+	}
+	sets[1]["device"] = "sda"
+	if got := names(sets, nil, nil, "disk"); got[0] != "one" || got[1] != "two" {
+		t.Fatalf("instance missing for overlapping series: %v", got)
+	}
+}

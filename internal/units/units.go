@@ -73,15 +73,19 @@ var durationAliases = map[string]string{
 
 // Normalize accepts common exporter abbreviations without changing values.
 func Normalize(unit string) string {
+	if unit == "dbm" {
+		return "dBm"
+	}
 	if canonical, ok := durationAliases[unit]; ok {
 		return canonical
 	}
 	return unit
 }
 
-// TimeSuffix recognizes a duration unit on a metric name.
+// TimeSuffix recognizes a duration unit on a metric name. A rate such as
+// _kilobits_per_second is not a duration.
 func TimeSuffix(name string) (string, string) {
-	if i := strings.LastIndexByte(name, '_'); i >= 0 {
+	if i := strings.LastIndexByte(name, '_'); i >= 0 && !strings.HasSuffix(name[:i], "_per") {
 		unit := Normalize(name[i+1:])
 		if IsTimeUnit(unit) {
 			return name[:i], unit

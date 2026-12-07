@@ -67,6 +67,3 @@ func (s *Server) javascript(w http.ResponseWriter, r *http.Request, name string,
 func (s *Server) embedScript(w http.ResponseWriter, r *http.Request) {
 	s.javascript(w, r, "embed.js", true)
 }
-func (s *Server) legacyScript(w http.ResponseWriter, r *http.Request) {
-	s.javascript(w, r, "legacy.js", false)
-}

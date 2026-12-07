@@ -7,11 +7,13 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/codemowers/anafarg/internal/api/v1alpha1"
 	"github.com/codemowers/anafarg/internal/catalog"
 	"github.com/codemowers/anafarg/internal/compile"
 	"github.com/codemowers/anafarg/internal/frame"
+	"github.com/codemowers/anafarg/internal/labelpolicy"
 	"github.com/codemowers/anafarg/internal/layout"
 )
 
@@ -64,6 +66,7 @@ func (s *Server) expandRepeat(ctx context.Context, v Viewer, e *Expanded, t *rep
 	if len(e.Order)+len(values)*len(t.Expanded.Order) > maxRepeatedPanels {
 		return fail(frame.ErrLimit, fmt.Sprintf("Repetition exceeds %d panels; narrow the dashboard selection.", maxRepeatedPanels))
 	}
+	names := s.repeatNames(ctx, v, t, p)
 	columns := r.Columns
 	if columns <= 0 {
 		columns = 1
@@ -72,6 +75,10 @@ func (s *Server) expandRepeat(ctx context.Context, v Viewer, e *Expanded, t *rep
 	for start := 0; start < len(values); start += columns {
 		var groups []layout.Item
 		for _, value := range values[start:min(start+columns, len(values))] {
+			name := names[value]
+			if name == "" {
+				name = value
+			}
 			prefix := id + "~" + base64.RawURLEncoding.EncodeToString([]byte(value)) + "~"
 			for _, templateID := range t.Expanded.Order {
 				pn := *t.Expanded.Panels[templateID]
@@ -83,7 +90,7 @@ func (s *Server) expandRepeat(ctx context.Context, v Viewer, e *Expanded, t *rep
 					if title == "" && spec.Metric != nil {
 						title = spec.Metric.Name
 					}
-					spec.Title = title + " · " + value
+					spec.Title = title + " · " + name
 					pn.Spec = &spec
 					if pinsLabel(&spec, r.By) {
 						pn.Error = fmt.Sprintf("Chart pins label %q which repeat also binds", r.By)
@@ -93,12 +100,86 @@ func (s *Server) expandRepeat(ctx context.Context, v Viewer, e *Expanded, t *rep
 				e.Order = append(e.Order, pn.ID)
 			}
 			stack := cloneRepeatLayout(t.Expanded.Layout, prefix, t.Item.Height)
-			stack = append([]layout.Item{{Heading: value}}, stack...)
+			stack = append([]layout.Item{{Heading: name}}, stack...)
 			groups = append(groups, layout.Item{Stack: stack})
 		}
 		rows = append(rows, layout.Item{Row: &layout.Row{Children: groups}, Weight: t.Item.Weight})
 	}
 	return rows
+}
+
+// repeatNames uses the charts' authorized info joins for presentation only.
+// Bindings, panel IDs and links retain the original label value.
+func (s *Server) repeatNames(ctx context.Context, v Viewer, t *repeatTemplate, p evalParams) map[string]string {
+	names := map[string]string{}
+	labelSets := map[string]map[string]string{}
+	ambiguous := map[string]bool{}
+	queried := map[string]bool{}
+	for _, id := range t.Expanded.Order {
+		pn := t.Expanded.Panels[id]
+		if pn.Spec == nil || pn.Spec.Enrich == nil || len(pn.Spec.Enrich.Keys) != 1 || pn.Spec.Enrich.Keys[0] != t.Item.Repeat.By {
+			continue
+		}
+		src, err := s.Registry.Source(ctx, pn.Ref)
+		if err != nil {
+			continue
+		}
+		cat, err := src.Catalog(ctx)
+		if err != nil {
+			continue
+		}
+		plan, err := compile.Compile(&compile.Request{Spec: pn.Spec, Catalog: cat, Vars: p.Vars, Scope: v.Scope, Step: StepFor(p.Range, p.Width), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, src, job, metric) }})
+		if err != nil || plan.Enrich == nil {
+			continue
+		}
+		key := pn.Ref.String() + "\x00" + plan.Enrich.Expr + "\x00" + strings.Join(plan.Enrich.Labels, ",")
+		if queried[key] {
+			continue
+		}
+		queried[key] = true
+		info, _, err := s.Engine.Instant(ctx, pn.Ref.String(), src.Client, plan.Enrich.Expr, p.Now, time.Minute)
+		if err != nil {
+			continue
+		}
+		for _, sample := range info {
+			value := sample.Labels[t.Item.Repeat.By]
+			labels := map[string]string{t.Item.Repeat.By: value}
+			for _, label := range plan.Enrich.Labels {
+				labels[label] = sample.Labels[label]
+			}
+			if value == "" {
+				continue
+			}
+			if old, ok := labelSets[value]; ok {
+				if labelpolicy.MergeLabels(old, labels) {
+					ambiguous[value] = true
+				}
+			} else {
+				labelSets[value] = labels
+			}
+		}
+	}
+	var values []string
+	for value := range labelSets {
+		values = append(values, value)
+	}
+	sort.Strings(values)
+	sets := make([]map[string]string, len(values))
+	for i, value := range values {
+		if ambiguous[value] {
+			sets[i] = map[string]string{t.Item.Repeat.By: value}
+		} else {
+			sets[i] = labelSets[value]
+		}
+	}
+	preferred := labelpolicy.PreferredNames(sets, []string{"name", "hostname", "instance"})
+	for i, value := range values {
+		if preferred[i] != "" {
+			names[value] = preferred[i]
+		}
+	}
+
+	return names
 }
 
 func cloneRepeatLayout(items []layout.Item, prefix string, height int) []layout.Item {

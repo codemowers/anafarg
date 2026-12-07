@@ -298,3 +298,26 @@ func TestStrictScope(t *testing.T) {
 		t.Fatal("strict and lenient scopes must not share cache keys")
 	}
 }
+
+func TestMultiInfoEnrichmentScopesEverySource(t *testing.T) {
+	spec := &v1alpha1.ChartSpec{Metric: &v1alpha1.FamilyRef{Job: "node", Name: "node_cpu_seconds_total"}, Enrich: &v1alpha1.Enrich{Sources: []v1alpha1.FamilyRef{{Job: "kube-state-metrics", Name: "kube_node_info"}, {Job: "kube-state-metrics", Name: "kube_pod_status_phase"}}, Keys: []string{"node"}, Labels: []string{"kernel_version"}}}
+	p := compileSpec(t, spec, Scope{Namespaces: []string{"shop"}}, nil)
+	if strings.Count(p.Enrich.Expr, `namespace=~"|shop"`) != 2 || !strings.Contains(p.Enrich.Expr, " or ") {
+		t.Fatalf("source escaped scope: %s", p.Enrich.Expr)
+	}
+}
+
+func TestExplicitDurationMappingCanInterpretUntypedScalars(t *testing.T) {
+	cat := testCatalog()
+	cat.Families["node"]["sample_fresh"] = &catalog.Family{Job: "node", Name: "sample_fresh", Kind: catalog.KindUnsupported, Untyped: true}
+	spec := &v1alpha1.ChartSpec{Metric: &v1alpha1.FamilyRef{Job: "node", Name: "sample_fresh"}, Render: "duration", Duration: &v1alpha1.Duration{Values: []v1alpha1.DurationValue{{Value: 1, Label: "Fresh"}, {Value: 0, Label: "Stale"}}}}
+	p, err := Compile(&Request{Spec: spec, Catalog: cat, Scope: Scope{All: true}, Step: time.Minute})
+	if err != nil || p.Kind != catalog.KindLine {
+		t.Fatalf("explicit mapping rejected: %v", err)
+	}
+	spec.Render = ""
+	spec.Duration = nil
+	if _, err := Compile(&Request{Spec: spec, Catalog: cat, Scope: Scope{All: true}, Step: time.Minute}); err == nil {
+		t.Fatal("untyped scalar inferred without explicit interpretation")
+	}
+}

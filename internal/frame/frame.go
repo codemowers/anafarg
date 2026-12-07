@@ -5,6 +5,7 @@ package frame
 
 import (
 	"fmt"
+	"github.com/codemowers/anafarg/internal/api/v1alpha1"
 	"github.com/codemowers/anafarg/internal/presentation"
 	"hash/fnv"
 	"math"
@@ -47,12 +48,14 @@ func (l *Line) Last() (float64, bool) {
 // first interval starts at Lower. Rates is indexed [time][bucket]; the last
 // bucket is the +Inf overflow when Overflow is set.
 type Heatmap struct {
-	OriginalBuckets int         `json:"originalBuckets,omitempty"`
-	Lower           float64     `json:"lower"`
-	Bounds          []float64   `json:"bounds"`
-	Overflow        bool        `json:"overflow"`
-	Times           []int64     `json:"times"`
-	Rates           [][]float64 `json:"rates"`
+	LabelSets       []map[string]string `json:"labelSets,omitempty"`
+	Underflow       bool                `json:"underflow,omitempty"`
+	OriginalBuckets int                 `json:"originalBuckets,omitempty"`
+	Lower           float64             `json:"lower"`
+	Bounds          []float64           `json:"bounds"`
+	Overflow        bool                `json:"overflow"`
+	Times           []int64             `json:"times"`
+	Rates           [][]float64         `json:"rates"`
 	// BoundUnit is the unit of observation values (seconds, bytes).
 	BoundUnit string `json:"boundUnit,omitempty"`
 }
@@ -178,16 +181,21 @@ type NoData struct {
 }
 
 type Frame struct {
+	TimeAxis              string               `json:"timeAxis,omitempty"`
 	NoData                *NoData              `json:"noData,omitempty"`
 	Details               *presentation.Detail `json:"details,omitempty"`
 	ReferenceRevealAt     float64              `json:"referenceRevealAt,omitempty"`
 	ReferenceView         string               `json:"referenceView,omitempty"`
+	ExplicitLegend        bool                 `json:"explicitLegend,omitempty"`
+	InstanceURLs          map[string]string    `json:"instanceURLs,omitempty"`
 	PrometheusExternalURL string               `json:"prometheusExternalURL,omitempty"`
 	Queries               []QueryLink          `json:"queries,omitempty"`
 	History               []Line               `json:"-"`
 	Display               []DisplayLine        `json:"display,omitempty"`
 	Snapshot              *Snapshot            `json:"snapshot,omitempty"`
 	ID                    string               `json:"id,omitempty"`
+	Description           string               `json:"description,omitempty"`
+	Bands                 []v1alpha1.Band      `json:"bands,omitempty"`
 	Title                 string               `json:"title"`
 	Kind                  string               `json:"kind"`
 	Unit                  string               `json:"unit,omitempty"`

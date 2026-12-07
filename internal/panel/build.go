@@ -67,12 +67,22 @@ func Build(in *Input) *frame.Frame {
 
 	p := in.Plan
 	f := &frame.Frame{
-		ID: in.ID, Title: p.Title, Kind: p.Kind, Unit: p.Unit, ReferenceView: in.Spec.ReferenceView, Details: in.Spec.Details, ReferenceRevealAt: presentation.DefaultReferenceRevealAt,
+		TimeAxis:       in.Spec.TimeAxis,
+		ExplicitLegend: len(in.Spec.Legend) > 0,
+		ID:             in.ID, Title: p.Title, Kind: p.Kind, Unit: p.Unit, ReferenceView: in.Spec.ReferenceView, Details: in.Spec.Details, ReferenceRevealAt: presentation.DefaultReferenceRevealAt,
 		PerSecond: p.Kind == catalog.KindRate && p.Unit != "ratio" && in.Spec.View != "cumulative",
 		Start:     in.Start.UnixMilli(), End: in.End.UnixMilli(), Step: in.Step.Milliseconds(),
 		Stack: in.Spec.Stack || in.Spec.Render == "area", Min: in.Spec.Min, Max: in.Spec.Max,
 		Unfiltered: p.Unfiltered, Warnings: append([]string{}, p.Warnings...),
 		EvaluatedAt: in.Now.UnixMilli(),
+	}
+	f.Description = strings.TrimSpace(in.Spec.Description)
+	if f.Description == "" && p.Family != nil {
+		f.Description = strings.TrimSpace(p.Family.Help)
+	}
+	f.Bands = append([]v1alpha1.Band(nil), in.Spec.Bands...)
+	if len(f.Bands) == 0 && p.Family != nil {
+		f.Bands = defaultBands(p.Family.Name, p.Unit)
 	}
 	if in.Spec.ReferenceRevealAt != nil {
 		f.ReferenceRevealAt = *in.Spec.ReferenceRevealAt
@@ -96,7 +106,7 @@ func Build(in *Input) *frame.Frame {
 	}
 	if p.Age {
 		f.Age, f.Unit = true, "seconds"
-	} else if p.Family != nil && p.Family.Timestamp {
+	} else if p.Family != nil && p.Family.Timestamp && in.Spec.Render != "countdown" {
 		f.Timestamp = true
 	}
 	for _, t := range in.Spec.Thresholds {
@@ -112,6 +122,9 @@ func Build(in *Input) *frame.Frame {
 		buildMeters(in, f)
 	case in.Spec.Render == "duration":
 		buildDurations(in, f)
+	case in.Spec.Render == "countdown":
+		buildLines(in, f)
+		f.Kind = "countdown"
 	case p.Instant:
 		buildTable(in, f)
 	case p.Kind == catalog.KindHeatmap:

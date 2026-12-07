@@ -78,10 +78,10 @@ type entry struct {
 
 type instant struct {
 	mu       sync.Mutex
+	valid    bool
 	at       int64
 	series   []prom.Series
 	warnings []string
-	err      error
 	used     time.Time
 }
 
@@ -261,16 +261,21 @@ func (e *Engine) Instant(ctx context.Context, source string, q Querier, expr str
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	in.used = e.Now()
-	if in.at == atA.UnixMilli() && (in.series != nil || in.err != nil) {
+	if in.valid && in.at == atA.UnixMilli() {
 		e.Stats.add(0, 0, 1, 0)
-		return copyList(in.series), in.warnings, in.err
+		return copyList(in.series), in.warnings, nil
 	}
 	series, warnings, err := q.Query(ctx, expr, atA)
 	if err == nil {
 		err = e.checkSeries(len(series))
 	}
-	in.at, in.series, in.warnings, in.err = atA.UnixMilli(), series, warnings, err
 	e.Stats.add(1, 0, 0, len(series))
+	// A canceled caller must not poison shared lookups for other panels.
+	// Failed evaluations are retried; successful empty results are cached.
+	if err != nil {
+		return nil, warnings, err
+	}
+	in.at, in.series, in.warnings, in.valid = atA.UnixMilli(), series, warnings, true
 	return copyList(series), warnings, err
 }
 

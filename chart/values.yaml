@@ -41,16 +41,6 @@ timezone: ""
 viewers:
   # Grant every authenticated user get on ClusterCharts/ClusterDashboards.
   authenticated: true
-display:
-  enabled: false
-  service:
-    type: ClusterIP
-    port: 80
-    annotations: {}
-  tls:
-    # none, legacy (TLS 1.0+ for Windows XP / Firefox 3.5) or modern.
-    mode: none
-    secretName: ""
 ingress:
   enabled: true
   # Empty uses the release name; the platform expands short hostnames.
@@ -79,14 +69,59 @@ oidc:
   useIngressRef: false
   allowedGroups: []
 networkPolicy:
-  enabled: false
-  # cilium adds a CiliumNetworkPolicy for kube-apiserver egress.
+  enabled: true
+  # Set to cilium on installations requiring kube-apiserver entity access.
   kubeAPIServer: ""
-  ingress: []
-  egress: []
-# NetworkPolicy on the Prometheus pods admitting Anafarg, e.g.
-# {matchLabels: {app.kubernetes.io/name: prometheus}, port: 9090}
-prometheusAccess: null
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - port: 8787
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: prometheus
+              app.kubernetes.io/name: prometheus
+      ports:
+        - port: 9090
+          protocol: TCP
+    # Passmower (OIDC discovery, keys, token exchange).
+    - ports:
+        - port: 443
+          protocol: TCP
+    # In-cluster ingress may translate HTTPS to Traefik's backend port.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: traefik-traefik
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 30443
+          protocol: TCP
+prometheusAccess:
+  matchLabels:
+    app.kubernetes.io/instance: prometheus
+    app.kubernetes.io/name: prometheus
+  port: 9090
 provision:
   # Bundled resource and alert ClusterCharts/ClusterDashboards (chart/files).
   dashboards: true

@@ -49,4 +49,3 @@ spec:
           children:
             - chartRef: llama-memory
             - chartRef: llama-pod-memory
-              height: 440

@@ -93,20 +93,83 @@ func names(sets []map[string]string, job *catalog.Job, explicit []string, fallba
 		}
 	}
 	labels = distinct
-	count := map[string]int{}
+	// Friendly identities are preferred only when they identify a series.
+	// Other dimensions keep their established resource context.
+	hints := []string{"name", "hostname"}
+	if len(explicit) > 0 {
+		hints = nil
+		for _, key := range explicit {
+			if key == "name" || key == "hostname" {
+				hints = append(hints, key)
+			}
+		}
+	}
+	friendly := friendlyNames(sets, hints)
+	friendlyCounts := map[string]int{}
+	for _, value := range friendly {
+		if value != "" {
+			friendlyCounts[value]++
+		}
+	}
 	for i, l := range sets {
+		if friendly[i] != "" {
+			out[i] = friendly[i]
+			if friendlyCounts[friendly[i]] > 1 {
+				for _, key := range namingLabels(l, nil) {
+					if key == "name" || key == "hostname" || key == "instance" {
+						continue
+					}
+					varies := false
+					for j, other := range sets {
+						if friendly[j] == friendly[i] && other[key] != l[key] {
+							varies = true
+							break
+						}
+					}
+					if varies {
+						out[i] += " · " + l[key]
+					}
+				}
+			}
+			continue
+		}
 		var parts []string
 		for _, k := range labels {
+			if k == "name" || k == "hostname" || k == "instance" {
+				continue
+			}
 			if v := l[k]; v != "" {
 				parts = append(parts, v)
 			}
 		}
-		name := strings.Join(parts, " · ")
-		if name == "" {
-			name = fallback
+		out[i] = strings.Join(parts, " · ")
+	}
+	count := map[string]int{}
+	for _, n := range out {
+		count[n]++
+	}
+	// Instance is a last resort, and only useful if it resolves ambiguity.
+	instanceCounts := map[string]int{}
+	for i, l := range sets {
+		if l["instance"] != "" {
+			instanceCounts[out[i]+"\x00"+l["instance"]]++
 		}
-		out[i] = name
-		count[name]++
+	}
+	for i, l := range sets {
+		if (len(sets) > 1 || len(explicit) > 0) && (out[i] == "" || count[out[i]] > 1) && l["instance"] != "" && instanceCounts[out[i]+"\x00"+l["instance"]] == 1 {
+			if out[i] == "" {
+				out[i] = l["instance"]
+			} else {
+				out[i] += " · " + l["instance"]
+			}
+		}
+		if out[i] == "" {
+			out[i] = fallback
+		}
+	}
+	count = map[string]int{}
+	for _, n := range out {
+		count[n]++
 	}
 	idx := map[string]int{}
 	for i, n := range out {
@@ -129,4 +192,48 @@ func labelKey(m map[string]string) string {
 		b.WriteString(k + "\x00" + m[k] + "\x00")
 	}
 	return b.String()
+}
+
+// Collapse an exporter's multiple dimensions before choosing its friendly
+// identity. Names shared by distinct instances still require a fallback.
+func friendlyNames(sets []map[string]string, hints []string) []string {
+	identities := make([]map[string]string, 0, len(sets))
+	indices := make([]int, len(sets))
+	byKey := map[string]int{}
+	for i, labels := range sets {
+		identity := map[string]string{}
+		for _, key := range []string{"instance", "job", "cluster", "region", "namespace"} {
+			if labels[key] != "" {
+				identity[key] = labels[key]
+			}
+		}
+		key := labelKey(identity)
+		if labels["instance"] == "" {
+			key = fmt.Sprintf("row:%d", i)
+		}
+		n, ok := byKey[key]
+		if !ok {
+			n = len(identities)
+			byKey[key] = n
+			for _, hint := range hints {
+				if labelpolicy.Displayable(hint, labels, nil) {
+					identity[hint] = labels[hint]
+				}
+			}
+			identities = append(identities, identity)
+		} else {
+			for _, hint := range hints {
+				if identities[n][hint] != labels[hint] {
+					identities[n][hint] = ""
+				}
+			}
+		}
+		indices[i] = n
+	}
+	preferred := labelpolicy.PreferredNames(identities, hints)
+	out := make([]string, len(sets))
+	for i, n := range indices {
+		out[i] = preferred[n]
+	}
+	return out
 }
