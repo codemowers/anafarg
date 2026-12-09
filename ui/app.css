@@ -54,6 +54,7 @@ a:hover { text-decoration: underline; }
 .nav-menu > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .nav-menu-panel { position: absolute; top: calc(100% + 8px); right: 0; width: 240px; max-width: calc(100vw - 32px); padding: 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 8px 24px #0002; }
 .nav-menu-timezone { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; }
+.nav-menu-timezone + .nav-menu-timezone { margin-top: 16px; }
 .nav-menu-timezone select { width: 100%; }
 .nav-menu-panel .session:not(:empty) { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
 .nav-menu-panel .badge { margin-left: 0; align-self: flex-start; }

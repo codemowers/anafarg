@@ -288,3 +288,5 @@ join and the same unique-name preference; IDs and bindings retain raw label valu
 per instance, with explicit split controls.
 
 Info enrichment may use one `info` metric or `sources: [{job: clocks, name: clock_info}, {job: clocks, name: firmware_slot_info}]`, with shared `keys` and `labels`. Each source is scoped before querying. Complementary nonempty labels merge by key; conflicting values leave that key unenriched with a warning. A missing secondary payload never removes the primary series.
+
+The burger menu offers Bright and Dark appearance. The browser stores an explicit choice in localStorage and applies it before the first paint. Without a saved choice, appearance follows the system preference. Changes update UI colors and chart rendering, including across open tabs. UTC/local time is stored independently in the same browser.

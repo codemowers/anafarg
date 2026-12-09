@@ -357,6 +357,7 @@ export class PanelView {
     this.unsubscribeMarkers = this.markerStore.subscribe((markers) => this.setMarkers(markers));
     this.onTimezone = () => { this.unhover(); if (this.data && !opts.static && this.root.isConnected) this.load(); };
     addEventListener("anafarg-timezone", this.onTimezone);
+    addEventListener("anafarg-theme", this.onTimezone);
     if (opts.onSelect || opts.markers !== false) {
       this.root.classList.add("selectable");
       this.root.addEventListener("pointerdown", (e) => this.beginSelection(e));
@@ -469,6 +470,7 @@ export class PanelView {
 
   destroy() {
     removeEventListener("anafarg-timezone", this.onTimezone);
+    removeEventListener("anafarg-theme", this.onTimezone);
     this.unsubscribeMarkers?.();
     this.abort?.abort();
     this.io?.disconnect();
