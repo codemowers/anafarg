@@ -56,8 +56,9 @@ type ClusterDashboard struct {
 
 // FamilyRef names a discovered metric family exactly as the catalog lists it.
 type FamilyRef struct {
-	// Job is an exact scrape job, or * to union this family across discovered jobs.
-	Job  string `json:"job"`
+	// Job is an exact scrape job. Omit it to union this family across discovered
+	// jobs; an empty job selects series without a job label.
+	Job  string `json:"job,omitempty"`
 	Name string `json:"name"`
 	// Type optionally asserts the discovered chart type.
 	Type string `json:"type,omitempty"`
@@ -592,6 +593,23 @@ func (c *ChartSpec) Validate() error {
 	}
 	if c.Quantile != nil && c.View != "quantile" {
 		return fmt.Errorf("quantile requires view: quantile")
+	}
+	if c.Where != nil {
+		if err := validJob(c.Where.Job); err != nil {
+			return err
+		}
+	}
+	for _, series := range c.Series {
+		if series.Where != nil {
+			if err := validJob(series.Where.Job); err != nil {
+				return err
+			}
+		}
+	}
+	if c.Enrich != nil {
+		if err := validJob(c.Enrich.Job); err != nil {
+			return err
+		}
 	}
 	if c.Where != nil && len(c.Where.Keys) == 0 {
 		return fmt.Errorf("where.keys is required")

@@ -78,6 +78,13 @@ func syncSchema(schema object, t reflect.Type, depth int) {
 				delete(schema, "x-kubernetes-validations")
 			}
 		}
+		switch t {
+		case reflect.TypeOf(api.FamilyRef{}), reflect.TypeOf(api.SeriesRef{}), reflect.TypeOf(api.Where{}), reflect.TypeOf(api.Enrich{}):
+			// Omission selects every job; there is no wildcard spelling.
+			job := obj(props, "job")
+			delete(job, "default")
+			job["pattern"] = `^([^*].*|\*.+)?$`
+		}
 	case reflect.Slice:
 		schema["type"] = "array"
 		if t.Elem() == reflect.TypeOf(api.LayoutItem{}) {

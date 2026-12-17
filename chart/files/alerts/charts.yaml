@@ -9,7 +9,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS
   aggregate:
     op: max
@@ -43,7 +42,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS_FOR_STATE
   aggregate:
     op: min
@@ -72,7 +70,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS
   aggregate:
     op: max
@@ -106,7 +103,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS_FOR_STATE
   aggregate:
     op: min
@@ -135,7 +131,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS
   aggregate:
     op: max
@@ -172,7 +167,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS_FOR_STATE
   aggregate:
     op: min
@@ -204,5 +198,4 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: ALERTS_FOR_STATE

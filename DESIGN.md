@@ -62,7 +62,7 @@ Label fixes belong to ingestion, not queries. Monitor relabelings derive `node` 
 
 ### Charts
 
-A chart names discovered families as `{job, name}` exactly as the catalog lists them. `job: "*"` unions the named family across discovered jobs, including the empty job used by recording rules. The compiler expands this into exact job selectors with namespace authorization on every leaf; families with conflicting semantics fail closed. Its source is exactly one of:
+A chart names discovered families as `{job, name}` exactly as the catalog lists them. Omitting `job` unions the named family across discovered jobs, including the empty job used by recording rules. The compiler expands this into exact job selectors with namespace authorization on every leaf; families with conflicting semantics fail closed. Its source is exactly one of:
 
 - `metric`: one family.
 - `series`: a same-unit overlay. Each entry is a family or a `combine`, with its own `match`, `where`, `aggregate`, semantic `role` and optional color/fill/stroke overrides. The `write` and `transmit` roles draw a series below the zero line, like the second side of a population pyramid: receive above, transmit below, each side stacking outward from zero. Axis, legend and tooltips show absolute values.

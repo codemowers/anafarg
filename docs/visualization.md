@@ -290,3 +290,10 @@ per instance, with explicit split controls.
 Info enrichment may use one `info` metric or `sources: [{job: clocks, name: clock_info}, {job: clocks, name: firmware_slot_info}]`, with shared `keys` and `labels`. Each source is scoped before querying. Complementary nonempty labels merge by key; conflicting values leave that key unenriched with a warning. A missing secondary payload never removes the primary series.
 
 The burger menu offers Bright and Dark appearance. The browser stores an explicit choice in localStorage and applies it before the first paint. Without a saved choice, appearance follows the system preference. Changes update UI colors and chart rendering, including across open tabs. UTC/local time is stored independently in the same browser.
+
+Metric and series references may omit `job`: discovery resolves the named
+family across jobs and the compiler still emits exact job matchers, including in
+`where` and `enrich` joins that inherit it. Omission is the only way to select
+every job; `job: "*"` is rejected. Set `job: ""` explicitly for jobless
+recording-rule series, or name a job to restrict discovery. This applies to
+inline charts too.

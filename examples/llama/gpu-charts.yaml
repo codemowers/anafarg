@@ -20,11 +20,9 @@ spec:
   colorBy:
     - node
   series:
-    - job: "*"
-      name: drm_memory_used_bytes
+    - name: drm_memory_used_bytes
       role: usage
-    - job: "*"
-      name: drm_memory_total_bytes
+    - name: drm_memory_total_bytes
       role: capacity
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -38,7 +36,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: "*"
     name: drm_engine_utilization_ratio
   unit: ratio
   min: 0
@@ -66,13 +63,11 @@ spec:
       - node
       - domain
   series:
-    - job: "*"
-      name: drm_frequency_hertz
+    - name: drm_frequency_hertz
       match:
         kind: actual
       role: usage
-    - job: "*"
-      name: drm_frequency_hertz
+    - name: drm_frequency_hertz
       match:
         kind: max
       role: capacity

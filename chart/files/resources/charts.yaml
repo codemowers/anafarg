@@ -25,24 +25,20 @@ spec:
   aggregate:
     op: sum
   series:
-    - job: monitoring/node-exporter
-      name: node_cpu_seconds_total
+    - name: node_cpu_seconds_total
       match:
         mode:
           ne: idle
       where:
         info: kube_node_info
-        job: kube-state-metrics
         keys:
           - node
       role: usage
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_requests
+    - name: kube_pod_container_resource_requests
       match:
         resource: cpu
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -52,13 +48,11 @@ spec:
               - Pending
               - Running
       role: request
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_limits
+    - name: kube_pod_container_resource_limits
       match:
         resource: cpu
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -68,8 +62,7 @@ spec:
               - Pending
               - Running
       role: limit
-    - job: kube-state-metrics
-      name: kube_node_status_capacity
+    - name: kube_node_status_capacity
       match:
         resource: cpu
       role: capacity
@@ -93,44 +86,32 @@ spec:
     - combine:
         op: difference
         of:
-          - job: monitoring/node-exporter
-            name: node_memory_MemTotal_bytes
-          - job: monitoring/node-exporter
-            name: node_memory_MemFree_bytes
-          - job: monitoring/node-exporter
-            name: node_memory_Cached_bytes
-          - job: monitoring/node-exporter
-            name: node_memory_Buffers_bytes
-          - job: monitoring/node-exporter
-            name: node_memory_SReclaimable_bytes
+          - name: node_memory_MemTotal_bytes
+          - name: node_memory_MemFree_bytes
+          - name: node_memory_Cached_bytes
+          - name: node_memory_Buffers_bytes
+          - name: node_memory_SReclaimable_bytes
       where:
         info: kube_node_info
-        job: kube-state-metrics
         keys:
           - node
       role: usage
     - combine:
         op: sum
         of:
-          - job: monitoring/node-exporter
-            name: node_memory_Cached_bytes
-          - job: monitoring/node-exporter
-            name: node_memory_Buffers_bytes
-          - job: monitoring/node-exporter
-            name: node_memory_SReclaimable_bytes
+          - name: node_memory_Cached_bytes
+          - name: node_memory_Buffers_bytes
+          - name: node_memory_SReclaimable_bytes
       where:
         info: kube_node_info
-        job: kube-state-metrics
         keys:
           - node
       role: cache
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_requests
+    - name: kube_pod_container_resource_requests
       match:
         resource: memory
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -140,13 +121,11 @@ spec:
               - Pending
               - Running
       role: request
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_limits
+    - name: kube_pod_container_resource_limits
       match:
         resource: memory
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -156,8 +135,7 @@ spec:
               - Pending
               - Running
       role: limit
-    - job: kube-state-metrics
-      name: kube_node_status_capacity
+    - name: kube_node_status_capacity
       match:
         resource: memory
       role: capacity
@@ -177,7 +155,6 @@ spec:
     mountpoint: /
   where:
     info: kube_node_info
-    job: kube-state-metrics
     keys:
       - node
   aggregate:
@@ -198,10 +175,8 @@ spec:
   meters:
     - title: Space
       free:
-        job: monitoring/node-exporter
         name: node_filesystem_free_bytes
       capacity:
-        job: monitoring/node-exporter
         name: node_filesystem_size_bytes
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -217,7 +192,6 @@ spec:
   unit: cores
   where:
     info: kube_node_info
-    job: kube-state-metrics
     keys:
       - node
   aggregate:
@@ -228,14 +202,12 @@ spec:
   colorBy:
     - node
   series:
-    - job: monitoring/node-exporter
-      name: node_cpu_seconds_total
+    - name: node_cpu_seconds_total
       match:
         mode:
           ne: idle
       role: usage
-    - job: kube-state-metrics
-      name: kube_node_status_capacity
+    - name: kube_node_status_capacity
       match:
         resource: cpu
       role: capacity
@@ -254,7 +226,6 @@ spec:
   unit: bytes
   where:
     info: kube_node_info
-    job: kube-state-metrics
     keys:
       - node
   aggregate:
@@ -265,8 +236,7 @@ spec:
   colorBy:
     - node
   series:
-    - job: kubelet
-      name: container_memory_working_set_bytes
+    - name: container_memory_working_set_bytes
       legend: working set
       match:
         container:
@@ -274,8 +244,7 @@ spec:
             - ""
             - POD
       role: usage
-    - job: monitoring/node-exporter
-      name: node_memory_MemTotal_bytes
+    - name: node_memory_MemTotal_bytes
       aggregate:
         op: max
         by:
@@ -297,7 +266,6 @@ spec:
       nre: "lo|veth.*|lxc.*|cali.*|cilium.*|flannel.*|docker.*|br-.*|virbr.*|tun.*|tap.*"
   where:
     info: kube_node_info
-    job: kube-state-metrics
     keys:
       - node
   aggregate:
@@ -312,11 +280,9 @@ spec:
     by:
       - node
   series:
-    - job: monitoring/node-exporter
-      name: node_network_receive_bytes_total
+    - name: node_network_receive_bytes_total
       role: receive
-    - job: monitoring/node-exporter
-      name: node_network_transmit_bytes_total
+    - name: node_network_transmit_bytes_total
       role: transmit
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -336,7 +302,6 @@ spec:
   # spinning disks; node_disk_info carries it per node and device.
   where:
     info: node_disk_info
-    job: monitoring/node-exporter
     keys:
       - node
       - device
@@ -351,7 +316,6 @@ spec:
       - controller
   enrich:
     info: node_nvme_info
-    job: monitoring/node-exporter
     keys:
       - node
       - controller
@@ -372,11 +336,9 @@ spec:
     by:
       - node
   series:
-    - job: monitoring/node-exporter
-      name: node_disk_read_bytes_total
+    - name: node_disk_read_bytes_total
       role: read
-    - job: monitoring/node-exporter
-      name: node_disk_written_bytes_total
+    - name: node_disk_written_bytes_total
       role: write
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -396,7 +358,6 @@ spec:
   # spinning disks; node_disk_info carries it per node and device.
   where:
     info: node_disk_info
-    job: monitoring/node-exporter
     keys:
       - node
       - device
@@ -411,7 +372,6 @@ spec:
       - controller
   enrich:
     info: node_nvme_info
-    job: monitoring/node-exporter
     keys:
       - node
       - controller
@@ -433,11 +393,9 @@ spec:
     by:
       - node
   series:
-    - job: monitoring/node-exporter
-      name: node_disk_reads_completed_total
+    - name: node_disk_reads_completed_total
       role: read
-    - job: monitoring/node-exporter
-      name: node_disk_writes_completed_total
+    - name: node_disk_writes_completed_total
       role: write
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -457,7 +415,6 @@ spec:
   # spinning disks; node_disk_info carries it per node and device.
   where:
     info: node_disk_info
-    job: monitoring/node-exporter
     keys:
       - node
       - device
@@ -471,7 +428,6 @@ spec:
       - device
   enrich:
     info: smartmon_device_info
-    job: monitoring/node-exporter
     keys:
       - node
       - device
@@ -492,11 +448,9 @@ spec:
     by:
       - node
   series:
-    - job: monitoring/node-exporter
-      name: node_disk_read_bytes_total
+    - name: node_disk_read_bytes_total
       role: read
-    - job: monitoring/node-exporter
-      name: node_disk_written_bytes_total
+    - name: node_disk_written_bytes_total
       role: write
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -516,7 +470,6 @@ spec:
   # spinning disks; node_disk_info carries it per node and device.
   where:
     info: node_disk_info
-    job: monitoring/node-exporter
     keys:
       - node
       - device
@@ -530,7 +483,6 @@ spec:
       - device
   enrich:
     info: smartmon_device_info
-    job: monitoring/node-exporter
     keys:
       - node
       - device
@@ -552,11 +504,9 @@ spec:
     by:
       - node
   series:
-    - job: monitoring/node-exporter
-      name: node_disk_reads_completed_total
+    - name: node_disk_reads_completed_total
       role: read
-    - job: monitoring/node-exporter
-      name: node_disk_writes_completed_total
+    - name: node_disk_writes_completed_total
       role: write
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -569,7 +519,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: kube-state-metrics
     name: kube_node_status_condition
     type: state
   match:
@@ -611,17 +560,13 @@ spec:
   meters:
     - title: Space
       used:
-        job: kubelet
         name: kubelet_volume_stats_used_bytes
       capacity:
-        job: kubelet
         name: kubelet_volume_stats_capacity_bytes
     - title: Inodes
       used:
-        job: kubelet
         name: kubelet_volume_stats_inodes_used
       capacity:
-        job: kubelet
         name: kubelet_volume_stats_inodes
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -639,7 +584,6 @@ spec:
       nre: "tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*|devtmpfs"
   where:
     info: kube_node_info
-    job: kube-state-metrics
     keys:
       - node
   aggregate:
@@ -662,17 +606,13 @@ spec:
   meters:
     - title: Space
       free:
-        job: monitoring/node-exporter
         name: node_filesystem_avail_bytes
       capacity:
-        job: monitoring/node-exporter
         name: node_filesystem_size_bytes
     - title: Inodes
       free:
-        job: monitoring/node-exporter
         name: node_filesystem_files_free
       capacity:
-        job: monitoring/node-exporter
         name: node_filesystem_files
 
 # ---------- namespace and pod ----------
@@ -692,21 +632,18 @@ spec:
   aggregate:
     op: sum
   series:
-    - job: kubelet
-      name: container_cpu_usage_seconds_total
+    - name: container_cpu_usage_seconds_total
       match:
         container:
           notIn:
             - ""
             - POD
       role: usage
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_requests
+    - name: kube_pod_container_resource_requests
       match:
         resource: cpu
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -716,13 +653,11 @@ spec:
               - Pending
               - Running
       role: request
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_limits
+    - name: kube_pod_container_resource_limits
       match:
         resource: cpu
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -732,8 +667,7 @@ spec:
               - Pending
               - Running
       role: limit
-    - job: kube-state-metrics
-      name: kube_resourcequota
+    - name: kube_resourcequota
       optional: true
       legend: quota
       match:
@@ -759,8 +693,7 @@ spec:
   aggregate:
     op: sum
   series:
-    - job: kubelet
-      name: container_memory_working_set_bytes
+    - name: container_memory_working_set_bytes
       legend: working set
       match:
         container:
@@ -768,13 +701,11 @@ spec:
             - ""
             - POD
       role: usage
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_requests
+    - name: kube_pod_container_resource_requests
       match:
         resource: memory
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -784,13 +715,11 @@ spec:
               - Pending
               - Running
       role: request
-    - job: kube-state-metrics
-      name: kube_pod_container_resource_limits
+    - name: kube_pod_container_resource_limits
       match:
         resource: memory
       where:
         info: kube_pod_status_phase
-        job: kube-state-metrics
         keys:
           - namespace
           - pod
@@ -800,8 +729,7 @@ spec:
               - Pending
               - Running
       role: limit
-    - job: kube-state-metrics
-      name: kube_resourcequota
+    - name: kube_resourcequota
       optional: true
       legend: quota
       match:
@@ -824,16 +752,14 @@ spec:
     name: prometheus
   unit: bytes
   series:
-    - job: kubelet
-      name: kubelet_volume_stats_used_bytes
+    - name: kubelet_volume_stats_used_bytes
       aggregate:
         op: max
         by:
           - namespace
           - persistentvolumeclaim
       role: usage
-    - job: kube-state-metrics
-      name: kube_persistentvolumeclaim_resource_requests_storage_bytes
+    - name: kube_persistentvolumeclaim_resource_requests_storage_bytes
       legend: requested
       aggregate:
         op: max
@@ -854,7 +780,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: kubelet
     name: container_cpu_usage_seconds_total
     type: rate
   unit: cores
@@ -886,7 +811,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: kubelet
     name: container_memory_working_set_bytes
     type: line
   match:
@@ -938,11 +862,9 @@ spec:
     - pod
   stack: true
   series:
-    - job: kubelet
-      name: container_network_receive_bytes_total
+    - name: container_network_receive_bytes_total
       role: receive
-    - job: kubelet
-      name: container_network_transmit_bytes_total
+    - name: container_network_transmit_bytes_total
       role: transmit
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -963,10 +885,8 @@ spec:
   combine:
     op: ratio
     of:
-      - job: kubelet
-        name: container_cpu_cfs_throttled_periods_total
-      - job: kubelet
-        name: container_cpu_cfs_periods_total
+      - name: container_cpu_cfs_throttled_periods_total
+      - name: container_cpu_cfs_periods_total
   aggregate:
     op: sum
     by:
@@ -991,7 +911,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: kube-state-metrics
     name: kube_pod_status_phase
     type: state
   aggregate:
@@ -1017,7 +936,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: kube-state-metrics
     name: kube_pod_container_status_restarts_total
     type: rate
   view: cumulative
@@ -1043,7 +961,6 @@ spec:
     namespace: monitoring
     name: prometheus
   metric:
-    job: monitoring/node-exporter
     name: node_boot_time_seconds
   legend:
     - node
@@ -1076,8 +993,6 @@ spec:
   meters:
     - title: Space
       used:
-        job: minio
         name: minio_bucket_usage_total_bytes
       capacity:
-        job: minio
         name: minio_bucket_quota_total_bytes

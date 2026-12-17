@@ -26,7 +26,6 @@ spec:
       title: Node
       context: node
       source:
-        job: kube-state-metrics
         name: kube_node_info
   layout:
     stack:
@@ -100,14 +99,12 @@ spec:
       context: namespace
       required: true
       source:
-        job: kube-state-metrics
         name: kube_pod_info
     - label: pod
       title: Pod
       context: pod
       multi: true
       source:
-        job: kube-state-metrics
         name: kube_pod_info
   layout:
     stack:

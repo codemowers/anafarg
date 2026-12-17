@@ -145,6 +145,9 @@ func errf(format string, args ...any) error { return &Error{Msg: fmt.Sprintf(for
 type missingMetricError struct{ job, name string }
 
 func (e *missingMetricError) Error() string {
+	if e.job == v1alpha1.AllJobs {
+		return fmt.Sprintf("metric %s is not discovered in any job", e.name)
+	}
 	return fmt.Sprintf("metric %s is not discovered in job %s", e.name, e.job)
 }
 
@@ -502,6 +505,24 @@ func (c *compiler) histogramStatistic(job string, f *catalog.Family, match map[s
 	return fmt.Sprintf("histogram_quantile(%s, %s)", strconv.FormatFloat(*spec.Quantile, 'g', -1, 64), buckets), nil
 }
 
+// infoSelectors matches active info series, expanding an omitted job into one
+// exact selector per discovered job.
+func (c *compiler) infoSelectors(job, name string, match map[string]v1alpha1.Matcher) (string, error) {
+	refs := c.req.Catalog.FamilyRefs(job, name)
+	if len(refs) == 0 {
+		return "", &missingMetricError{job: job, name: name}
+	}
+	var out []string
+	for _, ref := range refs {
+		sel, err := c.selector(ref.Job, ref.Name, nil, match)
+		if err != nil {
+			return "", err
+		}
+		out = append(out, sel+" == 1")
+	}
+	return strings.Join(out, " or "), nil
+}
+
 func (c *compiler) where(expr string, w *v1alpha1.Where) (string, error) {
 	if w == nil {
 		return expr, nil
@@ -516,12 +537,12 @@ func (c *compiler) where(expr string, w *v1alpha1.Where) (string, error) {
 			return "", errf("invalid where key %q", k)
 		}
 	}
-	sel, err := c.selector(job, w.Info, nil, w.Match)
+	info, err := c.infoSelectors(job, w.Info, w.Match)
 	if err != nil {
 		return "", err
 	}
 	keys := strings.Join(w.Keys, ",")
-	return fmt.Sprintf("(%s) and on (%s) group by (%s) (%s == 1)", expr, keys, keys, sel), nil
+	return fmt.Sprintf("(%s) and on (%s) group by (%s) (%s)", expr, keys, keys, info), nil
 }
 
 // pipeline applies the aggregation to one source.
@@ -793,11 +814,11 @@ func Compile(req *Request) (*Plan, error) {
 			if sourceJob == "" {
 				sourceJob = job
 			}
-			sel, err := c.selector(sourceJob, source.Name, nil, nil)
+			info, err := c.infoSelectors(sourceJob, source.Name, nil)
 			if err != nil {
 				return nil, err
 			}
-			expressions = append(expressions, sel+" == 1")
+			expressions = append(expressions, info)
 		}
 		p.Enrich = &EnrichPlan{Expr: strings.Join(expressions, " or "), Keys: e.Keys, Labels: e.Labels}
 	}

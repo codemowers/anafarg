@@ -728,10 +728,13 @@ func (s *Server) viewerFor(ctx context.Context, id *auth.Identity) (Viewer, erro
 	return Viewer{Identity: id, Scope: scope}, nil
 }
 
-// firstJobOf returns the catalog entry of the chart's first family.
+// firstJobOf returns the catalog entry of the chart's first family. An omitted
+// job resolves only when exactly one job has the family.
 func firstJobOf(spec *v1alpha1.ChartSpec, cat *catalog.Catalog) *catalog.Job {
 	if f := spec.Families(); len(f) > 0 {
-		return cat.Jobs[f[0].Job]
+		if refs := cat.FamilyRefs(f[0].Job, f[0].Name); len(refs) == 1 {
+			return cat.Jobs[refs[0].Job]
+		}
 	}
 	return nil
 }
