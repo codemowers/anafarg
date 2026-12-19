@@ -131,3 +131,7 @@ Before treating an installation as RBAC-aligned, check stored series and actual 
 3. A user with `list pods` only in `shop` sees `shop` workload metrics and shared node metrics, but no other namespace's samples or label values. Use the exact OIDC username/groups when checking SubjectAccessReviews or `kubectl auth can-i --as=...`.
 4. A namespace-scoped link shows only that namespace and does not query node-only families. A viewer cannot widen either scope through URL variables, splitting, aggregation or joins.
 5. Missing enforcement is visible in Anafarg's catalog warning; it must be resolved for a tenant-authored shared-scrape setup. Discovery that cannot read namespace enforcement fails closed for scoped queries. A normal `rbac` deployment must have Kubernetes access; `oidc`, `anonymous` and local `-no-kube` demos do not provide per-namespace viewer isolation.
+
+## Explicit DataSources and archives
+
+An explicit DataSource declares its tenant label instead of requiring a Prometheus CRD. Archive entries must carry a namespace and a valid finite UTC range. Namespaced sources discover only their own namespace; Explore filters dataset metadata by the viewer’s pod-list scope and requires get on the source resource. Selection adds the tenant matcher and exact catalog-supplied dataset label matchers to every expression leaf, on top of the existing viewer scope. Missing archive namespace metadata fails closed and never becomes shared cluster data. [Source contracts](data-sources.md) describe credential and query resolution.

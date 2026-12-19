@@ -32,6 +32,7 @@ type Weight int
 const (
 	Regular Weight = iota
 	Medium
+	Mono
 )
 
 // Canvas is the drawing surface. Colors are #rgb, #rrggbb or #rrggbbaa.
@@ -62,7 +63,7 @@ type faceKey struct {
 
 func loadFonts() {
 	fonts = map[Weight]*opentype.Font{}
-	for w, data := range map[Weight][]byte{Regular: typeface.Regular, Medium: typeface.Medium} {
+	for w, data := range map[Weight][]byte{Regular: typeface.Regular, Medium: typeface.Medium, Mono: typeface.Mono} {
 		f, err := opentype.Parse(data)
 		if err != nil {
 			panic(err)
@@ -90,6 +91,7 @@ func Face(size float64, w Weight) font.Face {
 
 // Measure returns the advance width of s.
 func Measure(s string, size float64, w Weight) float64 {
+	s, w = textPresentation(s, w)
 	face := Face(size, w)
 	facesMu.Lock()
 	defer facesMu.Unlock()
@@ -103,14 +105,23 @@ func Ellipsize(s string, size float64, w Weight, width float64) string {
 	if width <= 0 {
 		return ""
 	}
+	original := s
+	s, w = textPresentation(s, w)
 	if Measure(s, size, w) <= width {
 		return s
+	}
+	suffix := "…"
+	if w == Mono {
+		suffix += " #" + labelID(original)
+	}
+	if Measure(suffix, size, w) > width {
+		return ""
 	}
 	r := []rune(s)
 	lo, hi := 0, len(r)
 	for lo < hi {
 		mid := (lo + hi + 1) / 2
-		if Measure(string(r[:mid])+"…", size, w) <= width {
+		if Measure(string(r[:mid])+suffix, size, w) <= width {
 			lo = mid
 		} else {
 			hi = mid - 1
@@ -119,7 +130,7 @@ func Ellipsize(s string, size float64, w Weight, width float64) string {
 	if lo == 0 {
 		return ""
 	}
-	return string(r[:lo]) + "…"
+	return string(r[:lo]) + suffix
 }
 
 // ParseColor decodes #rgb, #rrggbb and #rrggbbaa.

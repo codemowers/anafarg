@@ -123,7 +123,22 @@ prometheusAccess:
     app.kubernetes.io/name: prometheus
   port: 9090
 provision:
-  # Bundled resource and alert ClusterCharts/ClusterDashboards (chart/files).
-  dashboards: true
+  # Bundled ClusterDashboards installed from chart/files/<name>/.
+  # Remove entries to skip bundles; an empty list installs none.
+  dashboards:
+    - resources
+    - alerts
+    - targets
+    - cloudnativepg
+    - dragonfly
+    - llama
+    - mikrotik
+    - openwrt
+    - minio
+    - smart-nvme
+    - traefik
   # Bundled ClusterDashboardLinks: the unlisted cluster-resources-wall.
   links: true
+# Explicit catalog credentials the Anafarg service account may read.
+# Each entry grants get on exactly one named Secret in its own namespace.
+dataSourceSecrets: []

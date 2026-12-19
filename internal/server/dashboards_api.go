@@ -1,13 +1,16 @@
 package server
 
 import (
+	"fmt"
 	"github.com/codemowers/anafarg/internal/api/v1alpha1"
 	"github.com/codemowers/anafarg/internal/authz"
+	"github.com/codemowers/anafarg/internal/catalog"
 	"github.com/codemowers/anafarg/internal/frame"
 	"github.com/codemowers/anafarg/internal/layout"
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
 
 // listDashboards lists dashboards the caller may get.
@@ -74,6 +77,20 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request, a *access) {
 		writeError(w, http.StatusBadRequest, frame.ErrConfig, err.Error())
 		return
 	}
+	var finite *evalParams
+	if ref, e := s.promRef(nil, v1alpha1.SourceReference(a.d.Spec.PrometheusRef, a.d.Spec.DataSourceRef)); e == nil {
+		if src, e := s.Registry.Source(r.Context(), ref); e == nil && src.IsArchive() {
+			cat, e := src.Catalog(r.Context())
+			if e == nil {
+				_, bound, e := archiveSelection(src, cat, a.viewer.Scope, p)
+				if e == nil {
+					p = bound
+					finite = &bound
+					r = r.WithContext(catalog.WithDataset(r.Context(), bound.Dataset))
+				}
+			}
+		}
+	}
 	e := s.expand(r.Context(), a.d)
 	s.resolveRepeats(r.Context(), a.viewer, e, p)
 	titles := map[string]string{}
@@ -92,6 +109,13 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request, a *access) {
 	if rng == "" {
 		rng = "1h"
 	}
+	timeMeta := map[string]any{"range": rng, "updateInterval": interval}
+	if finite != nil {
+		timeMeta["range"] = fmt.Sprintf("%dms", finite.Range.Milliseconds())
+		timeMeta["end"] = finite.Now.UTC().Format(time.RFC3339Nano)
+		timeMeta["dataset"] = finite.Dataset
+		timeMeta["finite"] = true
+	}
 	vars := []metaVariable{}
 	for _, v := range a.d.Spec.Variables {
 		vars = append(vars, metaVariable{Variable: v, Fixed: len(v.Values) > 0, Pinned: a.pinned[v.Label]})
@@ -108,7 +132,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request, a *access) {
 		}
 	}
 	external := map[string]string{}
-	if ref, err := s.promRef(nil, a.d.Spec.PrometheusRef); err == nil {
+	if ref, err := s.promRef(nil, v1alpha1.SourceReference(a.d.Spec.PrometheusRef, a.d.Spec.DataSourceRef)); err == nil {
 		if src, err := s.Registry.Source(r.Context(), ref); err == nil {
 			if cat, err := src.Catalog(r.Context()); err == nil {
 				external = cat.ExternalLabels
@@ -120,7 +144,7 @@ func (s *Server) meta(w http.ResponseWriter, r *http.Request, a *access) {
 		"externalLabels": external,
 		"scroll":         a.d.Spec.Scroll == nil || *a.d.Spec.Scroll,
 		"access":         mode, "base": a.base,
-		"time":      map[string]string{"range": rng, "updateInterval": interval},
+		"time":      timeMeta,
 		"variables": vars, "layout": e.Layout, "titles": titles,
 		"dynamicLayout": len(e.Repeats) > 0,
 		"defaults":      map[string]int{"height": layout.DefaultHeight, "minWidthEm": layout.PanelMinWidthEm, "gap": layout.Gap},

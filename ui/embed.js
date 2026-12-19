@@ -1,3 +1,4 @@
+import {GeoView} from "./geo-map.js";
 import { seriesRoles } from "./chart-schema.js";
 // Anafarg browser library: panel and dashboard views with hover, and the
 // <anafarg-chart> / <anafarg-dashboard> custom elements for embedders such as
@@ -21,7 +22,7 @@ function compact(n) {
 }
 
 const TIME_UNITS = { seconds: 1, second: 1, s: 1, milliseconds: 1e-3, microseconds: 1e-6, nanoseconds: 1e-9, minutes: 60, hours: 3600, days: 86400, years: 365 * 86400 };
-const SYMBOLS = { hertz: "Hz", celsius: "°C", kelvin: "K", volts: "V", amperes: "A", watts: "W", joules: "J", meters: "m", grams: "g" };
+const SYMBOLS = { hertz: "Hz", celsius: "°C", kelvin: "K", volts: "V", amperes: "A", watts: "W", joules: "J", meters: "m", grams: "g",metre:"m",degree:"°",pascal:"Pa",pascals:"Pa",degrees:"°",metre_per_second:"m/s",meters_per_second:"m/s",metre_per_second_squared:"m/s²",meters_per_second_squared:"m/s²" };
 
 export function duration(seconds) {
   if (Number.isNaN(seconds)) return "—";
@@ -415,6 +416,7 @@ export class PanelView {
       const titles = { forbidden: "No access", config: "Chart configuration error", upstream: "Prometheus unavailable", limit: "Too much data", scope: "Not in this cluster", unavailable: "Unavailable", input: "Choose a value" };
       this.note(titles[error.kind] || "Unavailable", error.message, error.kind === "forbidden" ? "forbidden" : "error");
       this.data = data;
+ this.geoView?.destroy();this.geoView=null;
       this.opts.onData?.(data);
       return;
     }
@@ -432,6 +434,12 @@ export class PanelView {
       this.root.style.height = this.opts.height + "px";
       if (!this.opts.static) queueMicrotask(() => this.load()); // redraw at the new height
     }
+    if(data.frame?.geo){
+      this.root.querySelector(":scope > svg, :scope > .skeleton, :scope > .note")?.remove();
+      if(!this.geoView)this.geoView=new GeoView(this.root,{onMark:t=>this.markTime(t),formatTime});
+      this.geoView.setData(data.frame.geo);this.geoView.setMarkers(this.markers||[]);this.data=data;this.opts.onData?.(data);return;
+    }
+    this.geoView?.destroy();this.geoView=null;
     const tpl = document.createElement("template");
     tpl.innerHTML = data.svg;
     const svg = tpl.content.firstElementChild;
@@ -469,6 +477,7 @@ export class PanelView {
   }
 
   destroy() {
+ this.geoView?.destroy();
     removeEventListener("anafarg-timezone", this.onTimezone);
     removeEventListener("anafarg-theme", this.onTimezone);
     this.unsubscribeMarkers?.();
@@ -484,6 +493,7 @@ export class PanelView {
 
   setMarkers(markers) {
     this.markers = markers || [];
+ this.geoView?.setMarkers(this.markers);
     this.drawMarkers();
   }
 
@@ -701,6 +711,7 @@ export class DashboardView {
     const out = [];
     if (this.state.range) out.push(["range", this.state.range]);
     if (this.state.end) out.push(["end", this.state.end], ["triage", "true"]);
+ if(this.state.dataset)out.push(["dataset",this.state.dataset]);
     const vars = new Map([...this.state.vars, ...(this.opts.fixed || [])]);
     for (const [k, vs] of vars) for (const v of [].concat(vs)) if (v) out.push(["var-" + k, v]);
     return out;
@@ -717,16 +728,20 @@ export class DashboardView {
     }
     const m = this.meta;
     if (!this.state.range) this.state.range = m.time.range;
+ if(m.time.finite){this.state.dataset=m.time.dataset;if(!this.state.end)this.state.end=m.time.end;}
     for (const v of m.variables) if (!this.state.vars.has(v.label) && v.default) this.state.vars.set(v.label, v.default);
+    await this.selectRequiredVariables(m);
+    if (this.destroyed) return;
     this.build();
     this.refreshAll();
     const every = Math.max(5, parseDuration(m.time.updateInterval) || 30) * 1000;
     clearInterval(this.timer);
-    this.timer = setInterval(() => { if (!document.hidden) this.refreshAll(true); }, every);
+    if(!m.time.finite)this.timer=setInterval(()=>{if(!document.hidden)this.refreshAll(true)},every);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.refreshAll(true); });
   }
 
   destroy() {
+    this.destroyed = true;
     removeEventListener("anafarg-timezone", this.onTimezone);
     this.unsubscribeMarkers?.();
     this.markerButton?.destroy?.();
@@ -806,23 +821,29 @@ export class DashboardView {
       if (v.pinned || this.opts.fixed?.has(v.label) || (m.externalLabels && v.label in m.externalLabels)) continue;
       const select = el("select", { "aria-label": v.title || v.label, onchange: () => {
         const val = select.value;
+        select.title = val;
         if (val) this.state.vars.set(v.label, [val]); else this.state.vars.delete(v.label);
         this.changed();
       } });
-      select.append(el("option", { value: "", text: v.required ? "Choose…" : "All" }));
       const cur = [].concat(this.state.vars.get(v.label) || [])[0];
+      if (!v.required) select.append(el("option", { value: "", text: "All" }));
+      else if (!cur) {
+        select.append(el("option", { value: "", text: "Loading…" }));
+        select.disabled = true;
+      }
       if (cur) select.append(el("option", { value: cur, text: cur, selected: true }));
-      select.addEventListener("focus", () => this.fillVariable(v, select), { once: true });
-      select.addEventListener("mousedown", () => this.fillVariable(v, select), { once: true });
+      select.title = cur || "";
+      // Load before opening: native popups size themselves from current options.
+      this.fillVariable(v, select);
       controls.append(el("label", {}, v.title || v.label, select));
     }
-    const range = el("select", { "aria-label": "Time range", onchange: () => { this.state.range = range.value; this.state.end = ""; this.updateSelection(); this.changed(); } });
+    const range = el("select", { "aria-label": "Time range", onchange: () => { this.state.range = range.value;this.state.end=m.time.finite?m.time.end:""; this.updateSelection(); this.changed(); } });
     for (const r of new Set([...RANGES, this.state.range])) range.append(el("option", { value: r, text: "Last " + r, selected: r === this.state.range }));
     this.rangeSelect = range;
     this.selectedTime = el("span", { class: "status" });
-    this.liveButton = el("button", { text: "Back to live", onclick: () => {
-      this.state.end = "";
-      this.state.range = this.liveRange || m.time.range;
+    this.liveButton = el("button", { text:m.time.finite?"Full recording":"Back to live",onclick:()=>{
+ this.state.end=m.time.finite?m.time.end:"";
+      this.state.range = m.time.finite?m.time.range:(this.liveRange||m.time.range);
       this.updateSelection();
       this.changed();
     } });
@@ -928,21 +949,63 @@ export class DashboardView {
     return view.root;
   }
 
+  async selectRequiredVariables(meta) {
+    this.initialVariableValues = new Map();
+    let changed = false;
+    for (const v of meta.variables) {
+      if (!v.required || v.pinned || this.opts.fixed?.has(v.label) ||
+          (meta.externalLabels && v.label in meta.externalLabels) ||
+          [].concat(this.state.vars.get(v.label) || []).some(Boolean)) continue;
+      try {
+        const params = this.params().filter(([key]) => key !== "var-" + v.label);
+        const res = await this.opts.client.get(this.opts.base + "/variables/" + encodeURIComponent(v.label), params);
+        if (this.destroyed) return;
+        const values = sortLabelValues([...new Set(res.values.filter(Boolean))].sort());
+        this.initialVariableValues.set(v.label, values);
+        if (values.length) {
+          this.state.vars.set(v.label, [values[0]]);
+          changed = true;
+        }
+      } catch { /* the selector reports unavailable values and can retry */ }
+    }
+    if (changed) this.opts.onState?.(this.state);
+  }
+
   async fillVariable(v, select) {
+    const controls = this.controls;
     try {
       const params = this.params().filter(([k]) => k !== "var-" + v.label);
-      const res = await this.opts.client.get(this.opts.base + "/variables/" + encodeURIComponent(v.label), params);
+      const cached = this.initialVariableValues?.get(v.label);
+      this.initialVariableValues?.delete(v.label);
+      const values = cached || (await this.opts.client.get(this.opts.base + "/variables/" + encodeURIComponent(v.label), params)).values;
+      if (this.controls !== controls) return;
       const cur = select.value;
-      select.replaceChildren(el("option", { value: "", text: v.required ? "Choose…" : "All" }));
-      for (const val of sortLabelValues(res.values)) select.append(el("option", { value: val, text: val, selected: val === cur }));
-    } catch { /* keep current options */ }
+      const choices = sortLabelValues([...new Set([...values, ...(cur ? [cur] : [])].filter(Boolean))].sort());
+      select.replaceChildren();
+      if (!v.required) select.append(el("option", { value: "", text: "All" }));
+      for (const val of choices) select.append(el("option", { value: val, text: val }));
+      select.value = cur || (v.required ? choices[0] || "" : "");
+      select.disabled = v.required && !choices.length;
+      if (select.disabled) select.append(el("option", { value: "", text: "No available values" }));
+      select.title = select.value;
+      if (v.required && !cur && select.value) {
+        this.state.vars.set(v.label, [select.value]);
+        this.changed();
+      }
+    } catch {
+      if (this.controls !== controls || select.value) return;
+      if (v.required) {
+        select.replaceChildren(el("option", { value: "", text: "Values unavailable" }));
+        select.disabled = true;
+      }
+    }
   }
 
   markTime(time) { this.markerStore.toggle(time); }
 
   selectTime(start, end) {
     // Match the minimum query step; very short brushes still show one interval.
-    const seconds = Math.max(15, Math.round((end - start) / 1000));
+    const seconds = Math.max((this.meta?.time.finite ? .001 : 15),(end-start)/1000);
     if (!this.state.end) this.liveRange = this.state.range;
     this.state.range = seconds + "s";
     this.state.end = new Date(Math.round(end)).toISOString();
@@ -1023,9 +1086,9 @@ function flatten(children) {
 }
 
 export function parseDuration(s) {
-  const m = /^(\d+)(s|m|h|d)$/.exec(s || "");
+  const m = /^(\d+(?:\.\d+)?)(ms|s|m|h|d)$/.exec(s || "");
   if (!m) return 0;
-  return Number(m[1]) * { s: 1, m: 60, h: 3600, d: 86400 }[m[2]];
+  return Number(m[1]) * { ms:.001,s:1,m:60,h:3600,d:86400 }[m[2]];
 }
 
 function parseVars(s) {

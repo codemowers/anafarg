@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/prometheus/prometheus/promql/parser"
 	"sigs.k8s.io/yaml"
 )
 
@@ -103,8 +104,9 @@ func (e *Error) Error() string {
 }
 
 type Client struct {
-	Base *url.URL
-	HTTP *http.Client
+	Params url.Values
+	Base   *url.URL
+	HTTP   *http.Client
 	// Header adds request headers, e.g. a bearer token.
 	Header http.Header
 }
@@ -131,11 +133,22 @@ type envelope struct {
 }
 
 func (c *Client) get(ctx context.Context, path string, params url.Values, into any) ([]string, error) {
+	if params == nil {
+		params = url.Values{}
+	}
+	for key, values := range c.Params {
+		if !params.Has(key) {
+			params[key] = values
+		}
+	}
 	u := *c.Base
 	u.Path = strings.TrimRight(u.Path, "/") + path
 	var req *http.Request
 	var err error
-	if len(params.Encode()) > 2000 {
+	// Label-values and several metadata routes are GET-only, including in
+	// Thanos. Only use form POST on endpoints that explicitly support it.
+	postable := path == "/api/v1/query" || path == "/api/v1/query_range" || path == "/api/v1/series" || path == "/api/v1/labels"
+	if postable && len(params.Encode()) > 2000 {
 		req, err = http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(params.Encode()))
 		if req != nil {
 			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -398,6 +411,10 @@ func (c *Client) Targets(ctx context.Context) ([]Target, error) {
 
 // LabelValues lists values of one label among series matching selectors.
 func (c *Client) LabelValues(ctx context.Context, label string, selectors []string, start, end time.Time) ([]string, error) {
+	selectors, err := selectorUnion(selectors)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
 	warnings, err := c.get(ctx, "/api/v1/label/"+url.PathEscape(label)+"/values", url.Values{
 		"match[]": selectors,
@@ -453,6 +470,10 @@ func (c *Client) Ready(ctx context.Context) error {
 
 // LabelNames lists label names among series matching selectors.
 func (c *Client) LabelNames(ctx context.Context, selectors []string, start, end time.Time) ([]string, error) {
+	selectors, err := selectorUnion(selectors)
+	if err != nil {
+		return nil, err
+	}
 	var out []string
 	warnings, err := c.get(ctx, "/api/v1/labels", url.Values{
 		"match[]": selectors,
@@ -463,4 +484,45 @@ func (c *Client) LabelNames(ctx context.Context, selectors []string, start, end 
 		err = fmt.Errorf("incomplete label discovery: %s", strings.Join(warnings, "; "))
 	}
 	return out, err
+}
+
+// Prometheus label APIs take repeated match[] selectors, not PromQL unions.
+// Only selector/parenthesis/or expressions are equivalent to this flattening.
+func selectorUnion(expressions []string) ([]string, error) {
+	var out []string
+	seen := map[string]bool{}
+	var add func(parser.Expr) error
+	add = func(expr parser.Expr) error {
+		switch e := expr.(type) {
+		case *parser.VectorSelector:
+			selector := e.String()
+			if !seen[selector] {
+				out = append(out, selector)
+				seen[selector] = true
+			}
+		case *parser.ParenExpr:
+			return add(e.Expr)
+		case *parser.BinaryExpr:
+			if e.Op != parser.LOR || e.VectorMatching != nil && (e.VectorMatching.On || len(e.VectorMatching.MatchingLabels) > 0) {
+				return fmt.Errorf("label discovery requires a selector union")
+			}
+			if err := add(e.LHS); err != nil {
+				return err
+			}
+			return add(e.RHS)
+		default:
+			return fmt.Errorf("label discovery requires selectors")
+		}
+		return nil
+	}
+	for _, expression := range expressions {
+		expr, err := parser.NewParser(parser.Options{}).ParseExpr(expression)
+		if err != nil {
+			return nil, err
+		}
+		if err := add(expr); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }

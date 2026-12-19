@@ -1,0 +1,308 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: smart-nvme
+spec:
+  title: Storage health / SMART & NVMe
+  description: Drive health, endurance, allocation and traffic from node-exporter textfile collectors. Virtual disks may report placeholder health counters. Missing SMART samples remain no data.
+  prometheusRef:
+    name: prometheus
+    namespace: monitoring
+  time:
+    range: 24h
+    updateInterval: 30s
+  variables:
+    - label: node
+      title: Node
+      multi: true
+    - label: device
+      title: Device
+      multi: true
+  layout:
+    stack:
+      - heading: NVMe health
+      - row:
+          children:
+            - id: nvme-temperature
+              chart:
+                title: Temperature
+                description: Controller-reported temperature.
+                metric:
+                  name: nvme_temperature_celsius
+                  type: line
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: celsius
+            - id: nvme-warning
+              chart:
+                title: Critical warning bitmap
+                description: 'Raw NVMe warning bits: zero means no warning reported; nonzero requires investigation.'
+                metric:
+                  name: nvme_critical_warning
+                  type: line
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+      - row:
+          children:
+            - id: nvme-spare
+              chart:
+                title: Available spare
+                description: Available spare fraction.
+                metric:
+                  name: nvme_available_spare_ratio
+                  type: line
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: ratio
+            - id: nvme-spare-threshold
+              chart:
+                title: Spare warning threshold
+                description: Controller threshold for available spare.
+                metric:
+                  name: nvme_available_spare_threshold_ratio
+                  type: line
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: ratio
+            - id: nvme-wear
+              chart:
+                title: Endurance consumed
+                description: Estimated endurance consumed, not free disk space. May exceed 100%.
+                metric:
+                  name: nvme_percentage_used_ratio
+                  type: line
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: ratio
+      - row:
+          children:
+            - id: nvme-errors
+              chart:
+                title: Media errors per second
+                description: Rate of new media errors.
+                metric:
+                  name: nvme_media_errors_total
+                  type: rate
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+            - id: nvme-unsafe
+              chart:
+                title: Unsafe shutdowns per second
+                description: Rate of unsafe shutdown events.
+                metric:
+                  name: nvme_unsafe_shutdowns_total
+                  type: rate
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+      - heading: NVMe capacity and traffic
+      - row:
+          children:
+            - id: nvme-capacity
+              chart:
+                title: Namespace allocation
+                description: NVMe allocated bytes versus physical size; this is not filesystem usage. Fully allocated namespaces may still have free filesystem space.
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: bytes
+                series:
+                  - name: nvme_used_bytes
+                    role: usage
+                  - name: nvme_physical_size_bytes
+                    role: capacity
+            - id: nvme-read
+              chart:
+                title: Host read throughput
+                description: Data-unit counters converted by Anafarg at 512,000 bytes per unit.
+                metric:
+                  name: nvme_data_units_read_total
+                  type: rate
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: bytes
+            - id: nvme-write
+              chart:
+                title: Host write throughput
+                description: Data-unit counters converted by Anafarg at 512,000 bytes per unit.
+                metric:
+                  name: nvme_data_units_written_total
+                  type: rate
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - device
+                legend:
+                  - node
+                  - device
+                unit: bytes
+      - row:
+          children:
+            - id: nvme-info
+              chart:
+                title: NVMe device identity
+                description: Controller, model, serial and firmware reported by the NVMe collector.
+                metric:
+                  name: nvme_device_info
+                  type: info
+                legend: &id001
+                  - node
+                  - device
+                  - controller
+                  - model
+                  - serial
+                  - firmware
+      - heading: SMART (when available)
+      - row:
+          children:
+            - id: smart-health
+              chart:
+                title: SMART self-assessment
+                description: 1 = passed; 0 = failed. Missing samples do not imply healthy.
+                metric:
+                  name: smartmon_device_smart_healthy
+                  type: line
+                aggregate:
+                  op: max
+                  by: &id002
+                    - node
+                    - device
+                    - disk
+                legend: *id002
+            - id: smart-enabled
+              chart:
+                title: SMART enabled
+                description: 1 = SMART enabled; 0 = disabled.
+                metric:
+                  name: smartmon_device_smart_enabled
+                  type: line
+                aggregate:
+                  op: max
+                  by: &id003
+                    - node
+                    - device
+                    - disk
+                legend: *id003
+            - id: smart-temperature
+              chart:
+                title: SMART temperature
+                description: Raw temperature attribute; support depends on the drive.
+                metric:
+                  name: smartmon_attr_raw_value
+                  type: line
+                aggregate:
+                  op: max
+                  by: &id004
+                    - node
+                    - device
+                    - disk
+                legend: *id004
+                unit: celsius
+                match:
+                  name: temperature_celsius
+      - row:
+          children:
+            - id: smart-reallocated_sector_ct
+              chart:
+                title: Reallocated sectors
+                description: Raw SMART attribute, not its vendor-normalized score.
+                metric:
+                  name: smartmon_attr_raw_value
+                  type: line
+                aggregate:
+                  op: max
+                  by: &id005
+                    - node
+                    - device
+                    - disk
+                legend: *id005
+                unit: sectors
+                match:
+                  name: reallocated_sector_ct
+            - id: smart-current_pending_sector
+              chart:
+                title: Pending sectors
+                description: Raw SMART attribute, not its vendor-normalized score.
+                metric:
+                  name: smartmon_attr_raw_value
+                  type: line
+                aggregate:
+                  op: max
+                  by: &id006
+                    - node
+                    - device
+                    - disk
+                legend: *id006
+                unit: sectors
+                match:
+                  name: current_pending_sector
+            - id: smart-offline_uncorrectable
+              chart:
+                title: Offline uncorrectable sectors
+                description: Raw SMART attribute, not its vendor-normalized score.
+                metric:
+                  name: smartmon_attr_raw_value
+                  type: line
+                aggregate:
+                  op: max
+                  by: &id007
+                    - node
+                    - device
+                    - disk
+                legend: *id007
+                unit: sectors
+                match:
+                  name: offline_uncorrectable

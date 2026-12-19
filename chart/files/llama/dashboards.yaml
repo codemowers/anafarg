@@ -1,0 +1,343 @@
+# llama.cpp model servers and their GPU. Panel definitions are inline.
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: llama
+spec:
+  title: llama
+  description: GPU and model load, token throughput, model slots, and llama Pod memory.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+  layout:
+    stack:
+      - row:
+          children:
+            - id: gpu-memory
+              chart:
+                title: GPU memory
+                description: GPU memory in use against the pool size, per node and pool. Integrated GPUs report shared system memory (smem). Hidden without the DRM exporter.
+                unit: bytes
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                    - pool
+                colorBy:
+                  - node
+                series:
+                  - name: drm_memory_used_bytes
+                    role: usage
+                    optional: true
+                  - name: drm_memory_total_bytes
+                    role: capacity
+                    optional: true
+            - id: gpu-utilization
+              chart:
+                title: GPU engine utilisation
+                description: Busy fraction of each GPU engine (gpu compute/graphics, vcn video). Hidden without the DRM exporter.
+                unit: ratio
+                min: 0
+                max: 1
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - engine
+                series:
+                  - name: drm_engine_utilization_ratio
+                    legend: utilisation
+                    optional: true
+            - id: gpu-frequency
+              chart:
+                title: GPU clock
+                description: Actual clock frequency per domain against its maximum. Hidden without the DRM exporter.
+                unit: hertz
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - domain
+                series:
+                  - name: drm_frequency_hertz
+                    match:
+                      kind: actual
+                    role: usage
+                    optional: true
+                  - name: drm_frequency_hertz
+                    match:
+                      kind: max
+                    role: capacity
+                    optional: true
+      - heading: NVIDIA GPUs (DCGM)
+      - row:
+          children:
+            - id: h100-memory
+              chart:
+                title: NVIDIA GPU memory
+                description: Framebuffer memory used and total capacity per GPU; GPU UUID prevents pooling separate devices. Hidden without DCGM Exporter.
+                unit: bytes
+                aggregate:
+                  op: max
+                  by: &dcgm-gpu
+                    - node
+                    - UUID
+                    - pod
+                legend: *dcgm-gpu
+                min: 0
+                series:
+                  - name: DCGM_FI_DEV_FB_USED_BYTES
+                    role: usage
+                    optional: true
+                  - name: DCGM_FI_DEV_FB_CAPACITY_BYTES
+                    role: capacity
+                    optional: true
+            - id: h100-utilization
+              chart:
+                title: NVIDIA GPU utilisation
+                description: GPU busy fraction per device, labelled with its current model pod. Hidden without DCGM Exporter.
+                unit: ratio
+                aggregate:
+                  op: max
+                  by: *dcgm-gpu
+                legend: *dcgm-gpu
+                min: 0
+                max: 1
+                series:
+                  - name: DCGM_FI_DEV_GPU_UTIL_RATIO
+                    legend: utilisation
+                    optional: true
+            - id: h100-tensor
+              chart:
+                title: NVIDIA tensor utilisation
+                description: Tensor pipeline activity per GPU. Hidden without DCGM Exporter.
+                unit: ratio
+                aggregate:
+                  op: max
+                  by: *dcgm-gpu
+                legend: *dcgm-gpu
+                min: 0
+                max: 1
+                series:
+                  - name: DCGM_FI_PROF_TENSOR_UTIL_RATIO
+                    legend: tensor
+                    optional: true
+      - row:
+          children:
+            - id: h100-temperature
+              chart:
+                title: NVIDIA GPU and HBM temperature
+                description: GPU core and high-bandwidth memory temperatures per device. Hidden without DCGM Exporter.
+                unit: celsius
+                aggregate:
+                  op: max
+                  by: *dcgm-gpu
+                legend: *dcgm-gpu
+                min: 0
+                series:
+                  - name: DCGM_FI_DEV_GPU_TEMP_CELSIUS
+                    legend: GPU
+                    optional: true
+                  - name: DCGM_FI_DEV_MEMORY_TEMP_CELSIUS
+                    legend: HBM
+                    optional: true
+            - id: h100-power
+              chart:
+                title: NVIDIA board power
+                description: Current board power draw per GPU. Hidden without DCGM Exporter.
+                unit: watts
+                aggregate:
+                  op: max
+                  by: *dcgm-gpu
+                legend: *dcgm-gpu
+                min: 0
+                series:
+                  - name: DCGM_FI_DEV_BOARD_POWER_WATTS
+                    legend: power
+                    optional: true
+            - id: h100-clock
+              chart:
+                title: NVIDIA GPU clocks
+                description: Actual streaming-multiprocessor and memory clock frequencies. Hidden without DCGM Exporter.
+                unit: hertz
+                aggregate:
+                  op: max
+                  by: *dcgm-gpu
+                legend: *dcgm-gpu
+                min: 0
+                series:
+                  - name: DCGM_FI_DEV_SM_CLOCK_HERTZ
+                    legend: SM
+                    optional: true
+                  - name: DCGM_FI_DEV_MEMORY_CLOCK_HERTZ
+                    legend: memory
+                    optional: true
+      - heading: Tokens
+      - row:
+          children:
+            - id: llama-prompt-tokens
+              chart:
+                title: Tokens in
+                description: Prompt tokens processed per second, by model.
+                metric:
+                  name: llamacpp:prompt_tokens_total
+                  type: rate
+                unit: tokens
+                aggregate:
+                  op: sum
+                  by:
+                    - model
+                stack: true
+            - id: llama-generated-tokens
+              chart:
+                title: Tokens out
+                description: Generated tokens per second, by model.
+                metric:
+                  name: llamacpp:tokens_predicted_total
+                  type: rate
+                unit: tokens
+                aggregate:
+                  op: sum
+                  by:
+                    - model
+                stack: true
+      - row:
+          children:
+            - id: llama-prompt-speed
+              chart:
+                title: Prompt processing speed
+                description: Prompt tokens per second of prompt processing time, by model; gaps while a model is idle.
+                unit: tokens/s
+                combine:
+                  op: ratio
+                  denominator: positive
+                  of:
+                    - name: llamacpp:prompt_tokens_total
+                    - name: llamacpp:prompt_seconds_total
+                aggregate:
+                  op: sum
+                  by:
+                    - model
+            - id: llama-generation-speed
+              chart:
+                title: Generation speed
+                description: Generated tokens per second of generation time, by model; gaps while a model is idle.
+                unit: tokens/s
+                combine:
+                  op: ratio
+                  denominator: positive
+                  of:
+                    - name: llamacpp:tokens_predicted_total
+                    - name: llamacpp:tokens_predicted_seconds_total
+                aggregate:
+                  op: sum
+                  by:
+                    - model
+      - id: llama-output-input-ratio
+        chart:
+          title: Backend output / input
+          description: Generated tokens divided by processed prompt tokens, by model. This backend throughput ratio differs from per-request full-context ratios, which include cached input.
+          unit: ratio
+          combine:
+            op: ratio
+            denominator: positive
+            of:
+              - name: llamacpp:tokens_predicted_total
+              - name: llamacpp:prompt_tokens_total
+          aggregate:
+            op: sum
+            by:
+              - model
+      - heading: Model slots
+      - row:
+          children:
+            - id: llama-active-requests
+              chart:
+                title: Active model requests
+                description: Requests currently being processed by each model. Each model is configured with one slot.
+                metric:
+                  name: llamacpp:requests_processing
+                aggregate:
+                  op: sum
+                  by:
+                    - model
+                min: 0
+            - id: llama-queued-requests
+              chart:
+                title: Queued model requests
+                description: Requests waiting for an available model slot.
+                metric:
+                  name: llamacpp:requests_deferred
+                aggregate:
+                  op: sum
+                  by:
+                    - model
+                min: 0
+      - heading: llama Pods
+      - row:
+          children:
+            - id: llama-memory
+              chart:
+                referenceView: adaptive
+                title: llama memory
+                description: Working set of all llama containers against their requests and limits.
+                unit: bytes
+                aggregate:
+                  op: sum
+                match:
+                  namespace: llm
+                  container: llama
+                series:
+                  - name: container_memory_working_set_bytes
+                    legend: working set
+                    role: usage
+                  - name: kube_pod_container_resource_requests
+                    match:
+                      resource: memory
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: request
+                  - name: kube_pod_container_resource_limits
+                    match:
+                      resource: memory
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: limit
+            - id: llama-pod-memory
+              chart:
+                title: llama memory by Pod
+                description: Working set of each llama container, stacked.
+                metric:
+                  name: container_memory_working_set_bytes
+                  type: line
+                match:
+                  namespace: llm
+                  container: llama
+                aggregate:
+                  op: sum
+                  by:
+                    - pod
+                stack: true

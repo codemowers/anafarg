@@ -36,6 +36,7 @@ type panelDetails struct {
 }
 
 type panelGroup struct {
+	Labels   map[string]string   `json:"labels,omitempty"`
 	Frame    *frame.Frame        `json:"frame,omitempty"`
 	ID       string              `json:"id"`
 	Title    string              `json:"title"`
@@ -212,6 +213,7 @@ func (s *Server) panelResult(r *http.Request, f *frame.Frame, width, height floa
 		details.Height = height
 		if len(keys) > 0 {
 			type group struct {
+				labels  map[string]string
 				title   string
 				indices []int
 			}
@@ -231,7 +233,13 @@ func (s *Server) panelResult(r *http.Request, f *frame.Frame, width, height floa
 					key, title = "\x00__others__", "Others"
 				}
 				if groups[key] == nil {
-					groups[key] = &group{title: title}
+					groupLabels := map[string]string{}
+					if entity.Synthetic != "others" {
+						for i, label := range keys {
+							groupLabels[label] = values[i]
+						}
+					}
+					groups[key] = &group{title: title, labels: groupLabels}
 				}
 				groups[key].indices = append(groups[key].indices, entity.Index)
 			})
@@ -255,7 +263,7 @@ func (s *Server) panelResult(r *http.Request, f *frame.Frame, width, height floa
 				group.Title = selection.title
 				gh := detailHeight(group, width, 280)
 				svg, geom := render.FrameSVG(group, width, gh, opts, fmt.Sprintf("%sg%d", prefix, i))
-				details.Groups = append(details.Groups, panelGroup{ID: key, Title: group.Title, SVG: string(svg), Geometry: geom, Height: gh, Entities: selection.indices, Display: group.Display})
+				details.Groups = append(details.Groups, panelGroup{Labels: selection.labels, ID: key, Title: group.Title, SVG: string(svg), Geometry: geom, Height: gh, Entities: selection.indices, Display: group.Display})
 			}
 		}
 	}

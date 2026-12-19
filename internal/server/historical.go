@@ -41,6 +41,32 @@ func (s *Server) EvalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 	if err != nil {
 		return errorFrame(id, spec.Title, frame.ErrUpstream, "Discovery failed: "+err.Error(), p.Now)
 	}
+	if src.IsArchive() {
+		if p.Dataset == "" {
+			p.Dataset = spec.Dataset
+		}
+		selected, bound, err := archiveSelection(src, cat, v.Scope, p)
+		if err != nil {
+			return historyError(id, spec.Title, err, p.Now)
+		}
+		var result *frame.Frame
+		if spec.Geo != nil {
+			result = s.evalGeo(ctx, v, id, spec, ref, bound, src, selected)
+		} else {
+			result = s.evalChart(ctx, v, id, spec, ref, style, bound, selected)
+		}
+		start, end := selected.Datasets[0].StartMS, selected.Datasets[0].EndMS
+		for _, d := range selected.Datasets {
+			start = min(start, d.StartMS)
+			end = max(end, d.EndMS)
+		}
+		result.Recording = &frame.Recording{Dataset: bound.Dataset, Start: start, End: end}
+
+		return result
+	}
+	if spec.Geo != nil {
+		return s.evalGeo(ctx, v, id, spec, ref, p, src, cat)
+	}
 	// Ordinary charts use current discovery and the normal query/cache path.
 	// Recover retained families only when an exact declared source is absent.
 	needsHistory := false
@@ -84,10 +110,7 @@ func (s *Server) EvalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 		result.NoData.Message = "Last sample time unavailable."
 		return result
 	}
-	step := StepFor(p.Range, p.Width)
-	if step < 15*time.Second {
-		step = 15 * time.Second
-	}
+	step := StepForMinimum(p.Range, p.Width, src.MinStep)
 	plan, err := compile.Compile(&compile.Request{Spec: spec, Catalog: cat, Vars: p.Vars, Scope: v.Scope, Step: step, Labels: func(job, metric string) map[string]bool { return s.historicalLabels(ctx, src, job, metric, spec, p) }})
 	if err != nil {
 		return historyError(id, spec.Title, err, p.Now)

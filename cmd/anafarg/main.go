@@ -27,6 +27,7 @@ import (
 	"github.com/codemowers/anafarg/internal/server"
 	"github.com/codemowers/anafarg/internal/store"
 	"github.com/codemowers/anafarg/ui"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
 	_ "time/tzdata" // TIMEZONE works in a scratch image
@@ -191,6 +192,24 @@ func run() error {
 		st = ks
 	}
 
+	var dataSources catalog.DataSources
+	if ds, ok := st.(catalog.DataSources); ok {
+		dataSources = ds
+	}
+	var secretReader catalog.SecretReader
+	if clients != nil {
+		secretReader = func(ctx context.Context, ref v1alpha1.SecretRef) (string, error) {
+			secret, err := clients.Core.CoreV1().Secrets(ref.Namespace).Get(ctx, ref.Name, metav1.GetOptions{})
+			if err != nil {
+				return "", err
+			}
+			v := secret.Data[ref.Key]
+			if len(v) == 0 {
+				return "", fmt.Errorf("catalog credential key is empty")
+			}
+			return string(v), nil
+		}
+	}
 	maxSeries, _ := strconv.Atoi(env("MAX_SERIES", "2000"))
 	maxPoints, _ := strconv.Atoi(env("MAX_POINTS", "11000"))
 	maxRange, err := server.ParseRange(env("MAX_RANGE", "90d"))
@@ -242,7 +261,7 @@ func run() error {
 		PublicURL:             firstNonEmpty(*publicURL, clientURI),
 		MaxRange:              maxRange,
 		Store:                 st,
-		Registry:              &catalog.Registry{Resolver: resolvers, Tenancy: tenancy, Timeout: 20 * time.Second},
+		Registry:              &catalog.Registry{DataSources: dataSources, SecretReader: secretReader, Resolver: resolvers, Tenancy: tenancy, Timeout: 20 * time.Second},
 		Engine:                eng,
 		Auth:                  authenticator,
 		Authz:                 authz.New(ctx, core),

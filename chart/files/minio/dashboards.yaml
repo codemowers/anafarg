@@ -1,0 +1,329 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: minio
+spec:
+  title: Silo / MinIO
+  description: Object storage capacity, buckets, S3 activity and storage-node health.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  variables:
+    - label: bucket
+      title: Bucket
+      source:
+        name: minio_bucket_usage_total_bytes
+  layout:
+    stack:
+      - heading: Storage capacity
+      - row:
+          children:
+            - id: usable-capacity
+              chart:
+                title: Usable capacity
+                meters:
+                  - title: Usable capacity
+                    capacity:
+                      name: minio_cluster_capacity_usable_total_bytes
+                    unit: bytes
+                    free:
+                      name: minio_cluster_capacity_usable_free_bytes
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                legend:
+                  - namespace
+            - id: raw-capacity
+              chart:
+                title: Raw capacity
+                meters:
+                  - title: Raw capacity
+                    capacity:
+                      name: minio_cluster_capacity_raw_total_bytes
+                    unit: bytes
+                    free:
+                      name: minio_cluster_capacity_raw_free_bytes
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                legend:
+                  - namespace
+      - row:
+          children:
+            - id: nodes
+              chart:
+                title: Storage nodes
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                legend:
+                  - namespace
+                unit: nodes
+                series:
+                  - name: minio_cluster_nodes_online_total
+                    legend: Online
+                  - name: minio_cluster_nodes_offline_total
+                    legend: Offline
+                view: cumulative
+            - id: drives
+              chart:
+                title: Storage drives
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                legend:
+                  - namespace
+                unit: drives
+                series:
+                  - name: minio_cluster_drive_online_total
+                    legend: Online
+                  - name: minio_cluster_drive_offline_total
+                    legend: Offline
+                view: cumulative
+      - heading: Buckets
+      - row:
+          children:
+            - id: bucket-usage
+              chart:
+                title: Bucket storage
+                metric:
+                  name: minio_bucket_usage_total_bytes
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - bucket
+                legend:
+                  - namespace
+                  - bucket
+                unit: bytes
+                stack: true
+                top:
+                  count: 8
+                  others: true
+                details:
+                  splitBy:
+                    - bucket
+            - id: bucket-quotas
+              chart:
+                title: Bucket quotas
+                meters:
+                  - title: Bucket quotas
+                    capacity:
+                      name: minio_bucket_quota_total_bytes
+                    unit: bytes
+                    used:
+                      name: minio_bucket_usage_total_bytes
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - bucket
+                legend:
+                  - namespace
+                  - bucket
+      - row:
+          children:
+            - id: bucket-objects
+              chart:
+                title: Objects and versions
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - bucket
+                legend:
+                  - namespace
+                  - bucket
+                unit: objects
+                details:
+                  splitBy:
+                    - bucket
+                series:
+                  - name: minio_bucket_usage_object_total
+                    legend: Objects
+                  - name: minio_bucket_usage_version_total
+                    legend: Versions
+                  - name: minio_bucket_usage_deletemarker_total
+                    legend: Delete markers
+                view: cumulative
+            - id: bucket-requests
+              chart:
+                title: Bucket request rate
+                metric:
+                  name: minio_bucket_requests_total
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - bucket
+                    - api
+                legend:
+                  - namespace
+                  - bucket
+                  - api
+                unit: requests
+                details:
+                  splitBy:
+                    - bucket
+      - row:
+          children:
+            - id: bucket-errors
+              chart:
+                title: Bucket request failures
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - bucket
+                    - api
+                legend:
+                  - namespace
+                  - bucket
+                  - api
+                unit: requests
+                details:
+                  splitBy:
+                    - bucket
+                series:
+                  - name: minio_bucket_requests_4xx_errors_total
+                    legend: 4xx
+                  - name: minio_bucket_requests_canceled_total
+                    legend: Canceled
+            - id: bucket-inflight
+              chart:
+                title: Bucket requests in flight
+                metric:
+                  name: minio_bucket_requests_inflight_total
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - bucket
+                    - api
+                legend:
+                  - namespace
+                  - bucket
+                  - api
+                unit: requests
+                details:
+                  splitBy:
+                    - bucket
+                view: cumulative
+      - heading: S3 traffic
+      - row:
+          children:
+            - id: s3-requests
+              chart:
+                title: S3 request rate
+                metric:
+                  name: minio_s3_requests_total
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - api
+                legend:
+                  - namespace
+                  - api
+                unit: requests
+                stack: true
+            - id: s3-errors
+              chart:
+                title: S3 errors and cancellations
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - api
+                legend:
+                  - namespace
+                  - api
+                unit: requests
+                series:
+                  - name: minio_s3_requests_errors_total
+                    legend: Errors
+                  - name: minio_s3_requests_canceled_total
+                    legend: Canceled
+      - row:
+          children:
+            - id: s3-bandwidth
+              chart:
+                title: S3 bandwidth
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - server
+                legend:
+                  - namespace
+                  - server
+                unit: bytes
+                series:
+                  - name: minio_s3_traffic_received_bytes
+                    legend: Received
+                    role: receive
+                  - name: minio_s3_traffic_sent_bytes
+                    legend: Sent
+                    role: transmit
+            - id: s3-inflight
+              chart:
+                title: S3 requests in flight
+                metric:
+                  name: minio_s3_requests_inflight_total
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - server
+                    - api
+                legend:
+                  - namespace
+                  - server
+                  - api
+                unit: requests
+                view: cumulative
+      - heading: Node resources
+      - row:
+          children:
+            - id: node-memory
+              chart:
+                title: Resident memory
+                metric:
+                  name: minio_node_process_resident_memory_bytes
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - server
+                legend:
+                  - namespace
+                  - server
+                unit: bytes
+                details:
+                  splitBy:
+                    - server
+            - id: node-cpu
+              chart:
+                title: CPU time
+                metric:
+                  name: minio_node_process_cpu_total_seconds
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - server
+                legend:
+                  - namespace
+                  - server
+                unit: cores
+                details:
+                  splitBy:
+                    - server

@@ -23,7 +23,7 @@ func (s *Server) dashboardMissingJobs(ctx context.Context, d *v1alpha1.ClusterDa
 		if job == "*" {
 			return
 		}
-		ref, err := s.promRef(override, d.Spec.PrometheusRef)
+		ref, err := s.promRef(override, v1alpha1.SourceReference(d.Spec.PrometheusRef, d.Spec.DataSourceRef))
 		if err != nil {
 			failures[err.Error()] = true
 			return
@@ -57,12 +57,12 @@ func (s *Server) dashboardMissingJobs(ctx context.Context, d *v1alpha1.ClusterDa
 			if job == "" {
 				job = firstJob
 			}
-			check(spec.PrometheusRef, job)
+			check(v1alpha1.SourceReference(spec.PrometheusRef, spec.DataSourceRef), job)
 		}
 		required := *spec
 		required.Series, required.Where, required.Enrich = nil, nil, nil
 		for _, family := range required.Families() {
-			check(spec.PrometheusRef, family.Job)
+			check(v1alpha1.SourceReference(spec.PrometheusRef, spec.DataSourceRef), family.Job)
 		}
 		if len(spec.Series) == 0 && spec.Where != nil {
 			join(spec.Where.Job)
@@ -73,10 +73,10 @@ func (s *Server) dashboardMissingJobs(ctx context.Context, d *v1alpha1.ClusterDa
 			}
 			if series.Combine != nil {
 				for _, family := range series.Combine.Of {
-					check(spec.PrometheusRef, family.Job)
+					check(v1alpha1.SourceReference(spec.PrometheusRef, spec.DataSourceRef), family.Job)
 				}
 			} else {
-				check(spec.PrometheusRef, series.Job)
+				check(v1alpha1.SourceReference(spec.PrometheusRef, spec.DataSourceRef), series.Job)
 			}
 			where := series.Where
 			if where == nil {

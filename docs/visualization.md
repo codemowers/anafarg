@@ -162,7 +162,7 @@ Implementation: [resource types](../internal/api/v1alpha1/types.go), [compiler](
 
 ## Dashboards and detail breakdowns
 
-Dashboards compose referenced or inline charts in stacks, rows, repeats and catalog views. Every chart and repeated group uses a shared 24em readability minimum, relative to the browser's inherited font size. Rows wrap before panels become narrower than that minimum; screens narrower than a single panel still show it at the available width. Manifests have no width setting. Row weights divide extra space. Raster and framebuffer layouts use the same rule at the default 14px UI font size. Variables bind context and label selections to those charts. A missing required scrape job marks a dashboard unavailable in the listing while keeping it visible; optional overlay sources do not determine availability. Discovery failures remain unknown availability rather than claims of missing exporters.
+Dashboards compose referenced or inline charts in stacks, rows, repeats and catalog views. Every chart and repeated group uses a shared 24em readability minimum, relative to the browser's inherited font size. Rows wrap before panels become narrower than that minimum; screens narrower than a single panel still show it at the available width. Manifests have no width setting. Row weights divide extra space. Raster and framebuffer layouts use the same rule at the default 14px UI font size. Variables bind context and label selections to those charts. A missing required scrape job marks a dashboard unavailable in the listing while keeping it visible; optional overlay sources do not determine availability. A chart whose series are all `optional` is hidden when none of them is discovered, and a heading whose section becomes empty is hidden with it; unknown discovery never hides a chart. A chart with a required source keeps showing its missing-metric error. Discovery failures remain unknown availability rather than claims of missing exporters.
 
 Explore and chart detail views can split a source before aggregation or histogram pooling. Detail views discover labels from the primary source with its matches, information filters and viewer scope preserved. Explicit source splits query up to 24 groups with four evaluations in parallel. Numeric details also offer stack-by-label; this retains the selected grouping label and draws stacked areas without modifying the installed chart. Automatic detail grouping and enriched/output-only labels still group entities retained in the evaluated frame. They cannot recover series removed by Top selection.
 
@@ -257,7 +257,7 @@ Failed primary chart queries and enrichment queries emit a structured `Prometheu
 
 Explore exports a combined view as a `ClusterChart`. A split view exports a `ClusterDashboard` with a repeat bound to the split label and an inline chart. Filters, metric identity, statistic, render mode, aggregation and Top choices become typed fields; selected split-label values become dashboard variable choices. Export provides YAML to install; it does not save resources directly from the browser. The Source tab in a dashboard panel opens that selected chart definition, including inline or repeated panels, while the dashboard Source tab still opens the full dashboard. Panel source resolution does not evaluate chart data, and is restricted to dashboard-authorized API routes.
 
-`chart/files/` contains automatically provisioned general-purpose Kubernetes resource, alert and monitoring-target dashboards. The Monitoring targets dashboard uses `up` across all discovered jobs for responding percentages, responding versus discovered counts, and per-target 0/1 history; scrape duration and sample counts provide diagnostics. It preserves missing-sample gaps and offers namespace, node, pod and instance filters plus per-instance chart details. [Examples](../examples/README.md) are applied explicitly and are not included in Helm's bundled dashboard glob. Removing an example or changing the public bundle is separate from removing an installation's independently managed dashboards.
+`chart/files/` contains automatically provisioned general-purpose Kubernetes resource, alert and monitoring-target dashboards. The Monitoring targets dashboard uses `up` across all discovered jobs for responding percentages, responding versus discovered counts, and per-target 0/1 history; scrape duration and sample counts provide diagnostics. It preserves missing-sample gaps and offers namespace, node, pod and instance filters plus per-instance chart details. Exporter dashboards (CloudNativePG, Dragonfly, llama.cpp, MikroTik, MinIO, OpenWrt, SMART/NVMe, Traefik) sit beside them as `chart/files/<name>/`. `provision.dashboards` lists the bundles Helm installs, all by default; the files are plain YAML and can also be applied without Helm. Changing the public bundle is separate from removing an installation's independently managed dashboards.
 
 ## Planned work
 
@@ -300,7 +300,36 @@ per instance, with explicit split controls.
 
 Info enrichment may use one `info` metric or `sources: [{job: clocks, name: clock_info}, {job: clocks, name: firmware_slot_info}]`, with shared `keys` and `labels`. Each source is scoped before querying. Complementary nonempty labels merge by key; conflicting values leave that key unenriched with a warning. A missing secondary payload never removes the primary series.
 
+## Finite recordings
+
+Archive DataSources discover metrics and recording bounds from an authenticated catalog. Explore selects an immutable import revision and opens first-to-last samples; it does not pretend old samples exist at the current time. Native 500 ms samples can be queried when zoomed in. Longer views still coarsen to bound points. Finite datasets stop automatic live polling. See [source contracts](data-sources.md) for tenant enforcement and the shared namespaced/cluster spec.
+
+## Geographic coordinate charts
+
+A Chart CRD declares the combined coordinate source; maps are never a rendering mode for an individual metric in Explore. A chart can declare a `geo` source instead of metric/series/combine/meters. It supplies explicit latitude and longitude FamilyRefs (degrees), optional altitude (metres), optional `by` entity labels, a `colorBy` label and a `maxGap`. `render: map` starts in 2D; `render: map3d` requires altitude and starts in 3D. The browser offers 2D/3D, Fit and labeled color legends. Click a position to add a synchronized time marker.
+
+Every axis goes through the usual typed compiler and namespace and dataset-selector checks. Pairing is by entity and equal query timestamp; ambiguous joins fail. Invalid coordinates, missing altitude in 3D, missing fixes, large time gaps and dateline jumps break tracks. Namespace, source-declared dataset labels and the color label remain join keys even when `by` narrows other identity labels. Values are not inferred across missing fixes.
+
+The interactive component bundles MapLibre; `ui/map/SOURCE.json` records asset hashes and the pinned license/version. This is the explicit geographic-map exception to the otherwise dependency-free browser UI. The SVG/raster path renders a projected track (isometric with altitude for 3D) without fetching map tiles, retaining offline exports and framebuffer use. Stages are ordinary series labels; coordinate charts do not depend on a particular application.
+
 The burger menu offers Bright and Dark appearance. The browser stores an explicit choice in localStorage and applies it before the first paint. Without a saved choice, appearance follows the system preference. Changes update UI colors and chart rendering, including across open tabs. UTC/local time is stored independently in the same browser.
+
+### Label syntax in browser details
+
+A chart can declare `labelSyntax: {query: sql}` to highlight SQL label values
+in split-chart headings in the browser. The same field works on inline charts.
+Without an explicit syntax, browser details detect SQL statement prefixes and
+leading comments (including `/* pgwatch generate */`); query/sql/statement label
+names supply additional hints. Ordinary prose remains plain. The browser
+preserves original text, wraps long lines and inserts token text safely. Full
+label text is available beneath combined and split charts, with Copy controls.
+SVG and native raster/framebuffer output share whitespace-compacted previews,
+SQL detection, JetBrains Mono measurement and pixel-width truncation. Truncated
+code includes a stable short identifier to distinguish similar prefixes. Legend
+label text is capped at 160 pixels during both row layout and painting, reserving
+space for numeric values and the overflow indicator. Raw
+labels, grouping keys and selectors are never shortened.
+`top.at` defaults to `end`; omit it when exporting that default.
 
 Metric and series references may omit `job`: discovery resolves the named
 family across jobs and the compiler still emits exact job matchers, including in
@@ -308,3 +337,7 @@ family across jobs and the compiler still emits exact job matchers, including in
 every job; `job: "*"` is rejected. Set `job: ""` explicitly for jobless
 recording-rule series, or name a job to restrict discovery. This applies to
 inline charts too.
+
+Required dashboard selectors automatically select the first sorted available value when no nonempty default, URL selection or embedder binding is supplied. Optional selectors retain All. Empty or failed discovery is shown explicitly rather than offering a Choose placeholder or inventing a value.
+
+Explore filter controls select the first available label and unused value. Add filter applies the selection; merely opening Explore does not add a filter. Controls with no available choices are disabled.

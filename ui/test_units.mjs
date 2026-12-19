@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { formatValue as fmt, duration, ageDuration, sortLabelValues } from "./embed.js";
 
 const cases = [
+ [100000,"pascals",false,"100k Pa"],[5,"meters_per_second",false,"5 m/s"],[9.81,"meters_per_second_squared",false,"9.81 m/s²"],
   [1024, "bytes", false, "1 KiB"], [1048576, "bytes", false, "1 MiB"], [-1073741824, "bytes", false, "-1 GiB"],
   [1536, "bytes", true, "1.5 KiB/s"], [0, "bytes", false, "0 B"], [0.125, "bytes", false, "0.125 B"],
   [0.000001, "seconds", false, "1µs"], [0.025, "seconds", false, "25ms"], [90, "seconds", false, "1m 30s"],
@@ -34,3 +35,6 @@ assert.deepEqual(sortLabelValues(["10", "2", "1"]), ["1", "2", "10"]);
 assert.deepEqual(sortLabelValues(["1e2", "-2", ".5", "0", "1.25"]), ["-2", "0", ".5", "1.25", "1e2"]);
 assert.deepEqual(sortLabelValues(["10", "item", "2"]), ["10", "item", "2"]);
 assert.deepEqual(sortLabelValues(["NaN", "2", "1"]), ["NaN", "2", "1"]);
+
+const {parseDuration}=await import("./embed.js");
+assert.equal(parseDuration("500ms"),.5);assert.equal(parseDuration("1.5s"),1.5);

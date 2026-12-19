@@ -115,6 +115,7 @@ func (s *SVG) Circle(cx, cy, r float64, fill string) {
 }
 
 func (s *SVG) Text(x, y float64, text string, size float64, fill string, anchor Anchor, weight Weight) {
+	text, weight = textPresentation(text, weight)
 	if text == "" {
 		return
 	}
@@ -126,6 +127,9 @@ func (s *SVG) Text(x, y float64, text string, size float64, fill string, anchor 
 		a = ` text-anchor="end"`
 	}
 	w := ""
+	if weight == Mono {
+		w = ` font-family="JetBrains Mono, ui-monospace, monospace"`
+	}
 	if weight == Medium {
 		w = ` font-weight="500"`
 	}

@@ -1,8 +1,9 @@
+import { labelValue, labelPreview, multilineLabel, updateLabelDetails, labelHeading } from "./label-syntax.js";
 import { renderModes, seriesRoles } from "./chart-schema.js";
 // Metric explorer: every discovered family of every job you may read,
 // with default charts, label filters, aggregation, and the ClusterChart YAML
 // that reproduces the current view.
-import { instanceLink, PanelView, ApiError, formatValue, ageDuration, markerControl, sortLabelValues } from "./embed.js";
+import { instanceLink, PanelView, ApiError, formatValue, duration, ageDuration, markerControl, sortLabelValues } from "./embed.js";
 import { renderBreadcrumbs } from "./navigation.js";
 
 function el(tag, attrs = {}, ...children) {
@@ -34,7 +35,7 @@ function state() {
   const q = new URLSearchParams(location.search);
   const vars = new Map();
   for (const [k, v] of q) if (k.startsWith("var-")) vars.set(k.slice(4), [...(vars.get(k.slice(4)) || []), v]);
-  return normalizeBreakdowns({ p: q.get("p") || "", namespace: q.get("namespace") || "", monitor: q.get("monitor") || "", job: q.get("job") || "", family: q.get("family") || "", q: q.get("q") || "", exact: q.get("exact") === "1",
+  return normalizeBreakdowns({ p: q.get("p") || "", dataset:q.get("dataset")||"", namespace: q.get("namespace") || "", monitor: q.get("monitor") || "", job: q.get("job") || "", family: q.get("family") || "", q: q.get("q") || "", exact: q.get("exact") === "1",
     types: (q.get("type") || "").split(",").filter(Boolean), prefixes: (q.get("prefix") || "").split(",").filter(Boolean),
     timeAxis: q.get("time-axis") || "", render: q.get("render") || "", durationValues: q.get("duration-values") || "1", view: q.get("view") || "", quantile: q.get("quantile") || "", split: q.get("split") || "",
     agg: q.get("agg") || "", by: (q.get("by") || "").split(",").filter(Boolean), top: q.get("top") || "",
@@ -44,6 +45,7 @@ function state() {
 function push(s, replace = false) {
   const q = new URLSearchParams();
   if (s.p) q.set("p", s.p);
+ if(s.dataset)q.set("dataset",s.dataset);
   if (s.namespace) q.set("namespace", s.namespace);
   if (s.monitor) q.set("monitor", s.monitor);
   if (s.q) q.set("q", s.q);
@@ -141,10 +143,11 @@ export function toYAML(value, indent = "") {
 }
 
 export function chartYAML(s, family) {
-  const [namespace, name] = s.p.split("/");
+  const [kind, namespace, name] = s.p.split("/");
   const spec = {
     title: family.title || family.name,
-    prometheusRef: { namespace, name },
+    ...(kind==="Prometheus"?{prometheusRef:{namespace,name}}:{dataSourceRef:{kind, ...(kind==="ClusterDataSource"?{}:{namespace}),name}}),
+ ...(s.dataset?{dataset:s.dataset}:{}),
     metric: { job: family.job, name: family.name, type: family.type },
   };
   if (s.vars.size) {
@@ -152,7 +155,7 @@ export function chartYAML(s, family) {
     for (const [k, vs] of s.vars) spec.match[k] = vs.length === 1 ? vs[0] : { in: vs };
   }
   if (s.agg) spec.aggregate = s.by.length ? { op: s.agg, by: s.by } : { op: s.agg };
-  if (s.top) spec.top = { count: Number(s.top), at: "end" };
+  if (s.top) spec.top = { count: Number(s.top) };
   if (s.render && s.render !== "auto") spec.render = s.render;
   if (s.render === "duration") spec.duration = { values: (s.durationValues || "1").split(",").map(v => ({ value: Number(v.trim()), label: v.trim() })) };
   if (s.view) spec.view = s.view;
@@ -164,7 +167,7 @@ export function chartYAML(s, family) {
   };
   if (!s.split) return toYAML(chart);
   const inline = { ...spec };
-  delete inline.prometheusRef;
+  delete inline.prometheusRef;delete inline.dataSourceRef;delete inline.dataset;
   if (inline.match) {
     inline.match = { ...inline.match };
     delete inline.match[s.split];
@@ -172,7 +175,7 @@ export function chartYAML(s, family) {
   }
   const selected = s.vars.get(s.split) || [];
   return toYAML({ apiVersion: chart.apiVersion, kind: "ClusterDashboard", metadata: chart.metadata,
-    spec: { title: spec.title, prometheusRef: spec.prometheusRef, time: { range: s.range || "1h" },
+    spec: { title: spec.title, prometheusRef: spec.prometheusRef, dataSourceRef:spec.dataSourceRef, dataset:spec.dataset,time: { range: s.range || "1h" },
       ...(selected.length ? { variables: [{ label: s.split, multi: true, values: selected, default: selected }] } : {}),
       layout: { stack: [{ id: "split", repeat: { by: s.split, columns: 2, source: spec.metric, stack: [{ id: "metric", chart: inline }] } }] } } });
 }
@@ -207,15 +210,15 @@ export class Explorer {
     this.shown = 24;
     this.previewModes = new Map();
     this.timer = setInterval(() => {
-      if (!document.hidden) for (const view of this.views || []) if (view.visible || (view === this.splitParent && this.splitViews?.some((v) => v.visible))) view.load();
+      if (!document.hidden && !this.catalog?.archive) for (const view of this.views || []) if (view.visible || (view === this.splitParent && this.splitViews?.some((v) => v.visible))) view.load();
     }, 15000);
     addEventListener("popstate", () => { this.s = state(); this.shown = 24; this.render(); });
   }
 
   async start() {
     try {
-      const list = await this.client.get("/api/v1/prometheus");
-      this.proms = list.prometheus.map((r) => r.namespace + "/" + r.name);
+      const list = await this.client.get("/api/v1/sources");
+      this.proms = list.sources.map((r) => (r.kind||"Prometheus")+"/"+(r.namespace||"_")+"/"+r.name);
       if (!this.s.p) this.s.p = list.default || this.proms[0] || "";
       await this.loadCatalog();
     } catch (err) {
@@ -228,10 +231,13 @@ export class Explorer {
   }
 
   async loadCatalog(refresh = false) {
-    const catalog = await this.client.get(`/api/v1/prometheus/${this.s.p}/catalog`, refresh ? [["refresh", "1"]] : []);
+    const catalogParams=refresh?[["refresh","1"]]:[];if(this.s.dataset)catalogParams.push(["dataset",this.s.dataset]);
+ const catalog=await this.client.get(`/api/v1/sources/${this.s.p}/catalog`,catalogParams);
     if (!catalog || !Array.isArray(catalog.jobs)) throw new Error("Discovery returned an invalid catalog. Please retry.");
     const families = catalog.jobs.flatMap((job) => job.families || []);
     this.catalog = catalog;
+    this.datasets=catalog.datasets||[];
+    if(this.catalog.archive && !this.s.end) this.selectDataset(this.s.dataset,false);
     this.families = families;
     const monitors = new Map();
     const kinds = { serviceMonitor: "ServiceMonitor", podMonitor: "PodMonitor", probe: "Probe", scrapeConfig: "ScrapeConfig" };
@@ -288,13 +294,22 @@ export class Explorer {
       }
     }
     normalizeBreakdowns(this.s);
+    if(this.catalog?.archive && ("vars" in patch || "job" in patch)) this.selectDataset(this.s.dataset,false);
     push(this.s, replace);
     this.render();
   }
 
+  selectDataset(selection="",update=true){
+    const id=typeof selection==="string"?selection:selection?.id||"";
+    const selected=this.datasets.filter(d=>(!id||d.id===id)&&[...this.s.vars].every(([key,values])=>!values.length||((!d.label_names||d.label_names.includes(key)||values.includes(""))&&(!(key in d.labels)||values.includes(d.labels[key])))));
+    this.s.dataset=id;
+    if(selected.length){this.s.end=new Date(Math.max(...selected.map(d=>d.end_ms))).toISOString();this.s.range=Math.max(1,Math.max(...selected.map(d=>d.end_ms))-Math.min(...selected.map(d=>d.start_ms)))+"ms";}
+    if(update)push(this.s);
+  }
   params(extra = []) {
     const out = [["job", this.s.job], ["range", this.s.range], ...extra];
     if (this.s.end) out.push(["end", this.s.end]);
+ if(this.s.dataset)out.push(["dataset",this.s.dataset]);
     for (const [k, vs] of this.s.vars) for (const v of vs) out.push(["var-" + k, v]);
     return out;
   }
@@ -316,10 +331,11 @@ export class Explorer {
     const search = el("input", { type: "search", placeholder: "Search metrics, jobs, help…", value: this.s.q, class: "x-search",
       oninput: () => { clearTimeout(this.t); this.t = setTimeout(() => this.set({ q: search.value, job: "", family: "", vars: this.s.vars }, true), 200); } });
     const promSelect = this.proms.length > 1 ? el("select", { onchange: async () => {
-      this.s.p = promSelect.value; this.s.namespace = ""; this.s.monitor = ""; this.s.job = "";
+      this.s.p = promSelect.value;this.s.dataset="";this.s.end=""; this.s.namespace = ""; this.s.monitor = ""; this.s.job = "";
       try { await this.loadCatalog(); this.set({ family: "", q: "" }); } catch (err) { this.root.prepend(el("p", { class: "status stale", text: err.message })); }
     } },
       ...this.proms.map((p) => el("option", { value: p, text: p, selected: p === this.s.p }))) : el("div", { class: "muted x-prom", text: this.s.p });
+    const datasetSelect=this.s.dataset?el("div",{},el("span",{text:this.datasets.find(d=>d.id===this.s.dataset)?.filename||"Pinned recording"}),el("button",{text:"All recordings",onclick:async()=>{this.selectDataset("");await this.loadCatalog();this.render()}})):null;
     const matches = this.searchMatches();
     const matchingJobs = new Set(matches.map((f) => f.job));
     const constrained = this.s.q.trim() || this.s.types.length || this.s.prefixes.length;
@@ -331,13 +347,13 @@ export class Explorer {
     namespaceSelect.value = this.s.namespace;
     const fuzzy = el("label", { class: "x-fuzzy" }, el("input", { type: "checkbox", checked: !this.s.exact,
       onchange: (e) => this.set({ exact: !e.target.checked, job: "", family: "", vars: this.s.vars }, true) }), "Fuzzy match");
-    const side = el("aside", { class: "x-side" }, promSelect, namespaceSelect, search, fuzzy,
+    const side = el("aside", { class: "x-side" }, promSelect, datasetSelect, namespaceSelect, search, fuzzy,
       el("button", { text: "Refresh discovery", onclick: async (e) => {
         const button = e.currentTarget; button.disabled = true;
         try { await this.loadCatalog(true); this.render(); } catch (err) { button.textContent = err.message; button.disabled = false; }
       } }),
       this.filterChips(),
-      el("div", { class: "muted x-count", text: `${this.monitors.length} monitors · ${this.families.length} families` }),
+      el("div", { class: "muted x-count", text: `${this.datasets?.length?this.datasets.length+" recordings":this.monitors.length+" monitors"} · ${this.families.length} families` }),
       this.monitorNavigation(matchingJobs, constrained));
     const trail = [];
     if (this.s.namespace) trail.push({ label: this.s.namespace === "-" ? "Unattributed" : this.s.namespace, href: "#",
@@ -388,20 +404,21 @@ export class Explorer {
   }
 
   rangeControl() {
+    if(this.catalog?.archive) return el("div",{class:"controls"},el("button",{text:"Show all matching data",onclick:()=>{this.selectDataset(this.s.dataset);this.render()}}));
     const ranges = ["15m", "1h", "3h", "6h", "12h", "24h", "7d", "30d", "90d"];
-    const select = el("select", { "aria-label": "Time range", onchange: (e) => this.set({ range: e.target.value, end: "" }, true) },
-      ...[...new Set([...ranges, this.s.range])].map((r) => el("option", { value: r, text: (this.s.end && r === this.s.range ? "Selected " : "Last ") + r, selected: r === this.s.range })));
-    return el("div", { class: "controls" }, select, this.s.end ? el("button", { text: "Back to live", title: "Selected window ends " + this.s.end,
-      onclick: () => this.set({ range: this.liveRange || "1h", end: "" }) }) : null);
+    const select = el("select", { "aria-label": "Time range", onchange: (e) => this.set({ range: e.target.value, end: this.catalog?.archive?this.s.end:"" }, true) },
+      ...[...new Set([...ranges, this.s.range])].map((r) => el("option", { value: r, text: (this.s.end && r === this.s.range ? "Selected " : "Last ") + (/^\d+ms$/.test(r)?duration(Number(r.slice(0,-2))/1000):r), selected: r === this.s.range })));
+    return el("div", { class: "controls" }, select, this.s.end ? el("button", { text: this.catalog?.archive?"Full selection":"Back to live", title: "Selected window ends " + this.s.end,
+      onclick: () => {if(this.catalog?.archive){this.selectDataset(this.s.dataset);this.render()}else this.set({ range:this.liveRange||"1h",end:"" })} }) : null);
   }
 
   selectTime(start, end) {
     if (!this.s.end) this.liveRange = this.s.range;
-    this.set({ range: Math.max(15, Math.round((end - start) / 1000)) + "s", end: new Date(Math.round(end)).toISOString() });
+    this.set({ range: Math.max(this.catalog?.archive?1:15000,Math.round(end-start))+"ms", end: new Date(Math.round(end)).toISOString() });
   }
 
   queryOptions(s) {
-    const out = [];
+ const out=[];
     if (s.agg) out.push(["agg", s.agg], ["by", s.by.join(",")]);
     if (s.top) out.push(["top", s.top]);
     if (s.timeAxis) out.push(["time-axis", s.timeAxis]);
@@ -420,14 +437,15 @@ export class Explorer {
     const heuristic = histogram ? (s.view === "mean" || s.view === "quantile" ? "Line" : "Heatmap") : info ? "Table" : state ? "State timeline" : family.activity ? "Active intervals" : family.runtime ? "Runtime epochs" : "Line";
     const renderOptions = [["", "Auto · " + heuristic]];
     for (const mode of renderModes) {
-      if ((mode.name === "duration" && family.timestamp) || mode.meters || (mode.timestamp && !family.timestamp) || (mode.families && !mode.families.includes(family.type))) continue;
+      if ((mode.name === "duration" && family.timestamp) || mode.meters || mode.geo || (mode.timestamp && !family.timestamp) || (mode.families && !mode.families.includes(family.type))) continue;
       const text = mode.name === "runtime" && family.activity ? "Active intervals" : mode.name === "line" ? (histogram && !s.view ? "Bucket lines" : family.runtime || family.activity ? "Age line" : mode.label) : mode.name === "area" && histogram && !s.view ? "Stacked buckets" : mode.label;
       renderOptions.push([mode.name,text]);
     }
     const data = el("fieldset", { class: "x-query-controls" }, el("legend", { text: "Data" }));
     const display = el("fieldset", { class: "x-display-controls" }, el("legend", { text: "Display" }),
       label("Render", renderOptions, s.render === "auto" ? "" : s.render,
-        (render) => change(render === "countdown" ? { render, view: "", quantile: "", agg: "", by: [] } : (render === "heatmap" || render === "duration") ? { render, view: "", quantile: "" } : { render })));
+        (render) => {
+         change(render === "countdown" ? { render, view: "", quantile: "", agg: "", by: [] } : (render === "heatmap" || render === "duration") ? { render, view: "", quantile: "" } : { render });}));
     if (!info) display.append(label("Time labels", [["", "Timestamps"], ["relative", "Time ago"]], s.timeAxis || "", (timeAxis) => change({ timeAxis })));
     if (s.render === "duration") display.append(el("label", {}, "Match values", el("input", { value: s.durationValues || "1", placeholder: "0,1", "aria-label": "Gauge values to show as durations", onchange: (e) => change({ durationValues: e.target.value }) })));
     if (histogram) {
@@ -534,6 +552,9 @@ export class Explorer {
     const bar = el("fieldset", { class: "x-filter-controls" }, el("legend", { text: "Filters" }));
     const labels = el("select", { "aria-label": "Filter label" });
     const values = el("select", { "aria-label": "Filter value", disabled: true });
+    const add = el("button", { text: "Add filter", disabled: true, onclick: () => {
+      if (labels.value && values.value) update(labels.value, values.value);
+    } });
     const active = el("div", { class: "x-active-filters" });
     const update = (name, value, remove = false) => {
       const vars = new Map(this.s.vars);
@@ -546,26 +567,33 @@ export class Explorer {
     for (const [name, selected] of this.s.vars) for (const value of selected) {
       if (name === "instance") active.append(el("span", { class: "x-instance-filter" }, "instance=", instanceLink(value),
         el("button", { text: "×", "aria-label": "Remove filter instance=" + value, onclick: () => update(name, value, true) })));
+      else if (multilineLabel(value)) active.append(el("details", { class: "x-label-value" },
+        el("summary", { text: name + "=" + labelPreview(value) }), labelValue(value, undefined, name),
+        el("button", { text: "Remove filter", onclick: () => update(name, value, true) })));
       else active.append(el("button", { text: name + "=" + value + " ×", title: "Remove filter " + name + "=" + value,
         onclick: () => update(name, value, true) }));
     }
     if (this.s.vars.size) active.append(el("button", { text: "Clear filters", onclick: () => this.set({ vars: new Map() }, true) }));
-    bar.append(el("label", {}, "Label", labels), el("label", {}, "Value", values), active);
+    bar.append(el("label", {}, "Label", labels), el("label", {}, "Value", values), add, active);
     const extra = family ? [["family", family]] : [];
-    this.client.get(`/api/v1/prometheus/${this.s.p}/explore/labels`, this.params(extra)).then((res) => {
+    this.client.get(`/api/v1/sources/${this.s.p}/explore/labels`, this.params(extra)).then((res) => {
       if (!bar.isConnected) return;
       this.labels = (res.labels || []).filter((l) => l.name !== "le");
-      labels.replaceChildren(el("option", { value: "", text: "Choose label…" }), ...this.labels.map((l) => el("option", { value: l.name, text: l.name })));
-      labels.value = this.labels.some((l) => l.name === this.filterLabel) ? this.filterLabel : "";
+      labels.replaceChildren(...this.labels.map((l) => el("option", { value: l.name, text: l.name })));
+      labels.value = this.labels.some((l) => l.name === this.filterLabel) ? this.filterLabel : this.labels[0]?.name || "";
+      labels.disabled = !this.labels.length;
+      if (labels.disabled) labels.append(el("option", { value: "", text: "No available labels" }));
       const choose = () => {
         this.filterLabel = labels.value;
         const label = this.labels.find((l) => l.name === labels.value);
-        values.disabled = !label;
-        values.replaceChildren(el("option", { value: "", text: label?.more ? "Choose value · first 300…" : "Choose value…" }),
-          ...sortLabelValues(label?.values || []).map((value) => el("option", { value, text: value, disabled: (this.s.vars.get(labels.value) || []).includes(value) })));
+        const available = sortLabelValues(label?.values || []).filter(value => value && !(this.s.vars.get(labels.value) || []).includes(value));
+        values.replaceChildren(...available.map(value => el("option", { value, text: labelPreview(value) })));
+        values.value = available[0] || "";
+        values.disabled = add.disabled = !available.length;
+        values.title = label?.more ? "First 300 values" : "";
+        if (values.disabled) values.append(el("option", { value: "", text: "No available values" }));
       };
       labels.addEventListener("change", choose);
-      values.addEventListener("change", () => { if (labels.value && values.value) update(labels.value, values.value); });
       choose();
       this.onLabels?.(this.labels);
     }).catch((err) => bar.append(el("span", { class: "status stale", text: err.message })));
@@ -600,8 +628,9 @@ export class Explorer {
     // Capture the source and filters; a queued chart must not follow later navigation.
     const params = [["job", family.job], ["range", this.s.range], ["family", family.name], ["header", "0"]];
     if (this.s.end) params.push(["end", this.s.end]);
+ if(this.s.dataset)params.push(["dataset",this.s.dataset]);
     for (const [key, values] of this.s.vars) for (const value of values) params.push(["var-" + key, value]);
-    const view = new PanelView({ client: this.client, path: `/api/v1/prometheus/${this.s.p}/explore`, height, title: "",
+    const view = new PanelView({ client: this.client, path: `/api/v1/sources/${this.s.p}/explore`, height, title: "",
       params: () => [...params, ...(typeof extra === "function" ? extra() : extra)], onAuth: this.onAuth, onData,
       onSelect: (start, end) => this.selectTime(start, end) });
     this.views.push(view);
@@ -627,7 +656,7 @@ export class Explorer {
     const interval = job.scrapeInterval ? Math.round(job.scrapeInterval / 1e9) + "s" : "unknown";
     return el("div", {},
       el("h1", { class: "x-h", text: monitor ? monitor.kind + " / " + monitor.name : job.name }),
-      el("p", { class: "muted" }, el("code", { text: job.name }), " · ", this.prometheusLink("{job=" + JSON.stringify(job.name) + "}", "Prometheus ↗"), " · ", `${job.targets || 0} targets · scrape ${interval} · `,
+      el("p", { class: "muted" }, el("code", { text: job.name }), " · ", this.prometheusLink("{job=" + JSON.stringify(job.name) + "}", "Prometheus ↗"), " · ", this.catalog.archive?"Archived samples · ":`${job.targets || 0} targets · scrape ${interval} · `,
         job.monitors?.length ? job.monitors.join(", ") : "no monitor",
         job.tenantLabel ? el("span", { class: "badge", text: "tenant: " + job.tenantLabel }) : null),
       el("div", { class: "x-explore-controls" }, this.filters()),
@@ -690,9 +719,10 @@ export class Explorer {
     modes.querySelector(".x-display-controls").append(el("label", {}, "Split charts", split));
     if (family.type === "line" || family.type === "rate") modes.querySelector(".x-display-controls").append(el("label", {}, "Stack series", stack));
     const diagnostic = this.diagnostics(family);
+    const fullLabels = el("div");
     const value = el("span", { class: "x-metric-value" });
     const heading = this.metricHeading(family, null, value, "h1");
-    const firstTitle = el("h2", { class: "x-split-title", hidden: true });
+    const firstTitle = el("div", { class: "x-split-title", hidden: true });
     const groups = el("div", { class: "x-split-groups" });
     const note = el("p", { class: "status" });
     const big = this.panel(family, 380, this.queryOptions(this.s), (data) => {
@@ -700,16 +730,17 @@ export class Explorer {
       this.splitViews.forEach((v) => v.destroy()); this.splitViews = [];
       groups.replaceChildren();
       firstTitle.hidden = !data.groups?.length;
-      firstTitle.textContent = data.groups?.[0]?.frame.title || "";
+      firstTitle.replaceChildren(...(data.groups?.length ? [labelHeading({ title: data.groups[0].frame.title, labels: data.groups[0].labels })] : []));
       note.textContent = data.moreGroups ? data.moreGroups + " more groups. Narrow the label filters to show them." : "";
       const all = data.groups || [data];
+      updateLabelDetails(fullLabels, all.map(group => group.frame));
       diagnostic.update({ ...data, queries: all.flatMap((g) => g.queries || []), queryTokens: all.flatMap((g) => g.queryTokens || []) });
       for (const group of all.slice(1)) {
         const panel = new PanelView({ client: this.client, static: true, height: 380, onSelect: (start, end) => this.selectTime(start, end) });
         panel.io = new IntersectionObserver((entries) => { for (const entry of entries) panel.visible = entry.isIntersecting; });
         panel.io.observe(panel.root);
         this.splitViews.push(panel);
-        groups.append(el("section", {}, el("h2", { class: "x-split-title", text: group.frame.title }), panel.root));
+        groups.append(el("section", {}, labelHeading({ title: group.frame.title, labels: group.labels }), panel.root));
         panel.show(group);
       }
     });
@@ -718,7 +749,7 @@ export class Explorer {
       family.detail ? el("p", { class: "muted", text: family.detail }) : null,
       el("div", { class: "x-explore-controls" }, this.filters(family.name), modes),
       el("div", { class: "x-split-charts" }, el("section", {}, firstTitle, big), groups), note,
-      diagnostic.root,
+      fullLabels, diagnostic.root,
       el("details", { class: "x-more x-yaml-box x-source" }, el("summary", { text: this.s.split ? "Export repeated dashboard YAML" : "Export chart YAML" }),
         el("div", { class: "controls" }, copy), yaml));
   }

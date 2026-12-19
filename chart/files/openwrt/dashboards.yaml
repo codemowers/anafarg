@@ -1,0 +1,458 @@
+# OpenWrt router and access points running the prometheus-node-exporter-lua
+# collectors from openwrt-images. node_openwrt_info marks OpenWrt devices, so
+# node_* charts keep only instances that export it; device names come from
+# node_uname_info. Wi-Fi clients are joined to hostnames by MAC through
+# dnsmasq_lease_info (the router's dnsmasq_leases collector); without it the
+# client charts show MAC addresses only.
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: openwrt
+spec:
+  title: OpenWrt
+  description: Router and access points, Wi-Fi radios, Wi-Fi clients with their DHCP hostnames, LTE uplink and device health.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  colorBy:
+    - nodename
+    - mac
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+  layout:
+    stack:
+      - heading: Devices
+      - row:
+          children:
+            - id: devices
+              chart:
+                title: Devices
+                description: OpenWrt devices, their hardware, role and release.
+                metric:
+                  name: node_openwrt_info
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                render: table
+                columns:
+                  - label: nodename
+                    title: Device
+                  - label: exported_model
+                    title: Model
+                  - label: role
+                    title: Role
+                  - label: release
+                    title: OpenWrt
+                  - label: instance
+                    title: Address
+            - id: up
+              chart:
+                title: Reachable
+                description: Whether the last scrape of each device succeeded.
+                metric:
+                  name: up
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                legend:
+                  - nodename
+                  - instance
+                unit: ratio
+                min: 0
+                max: 1
+                smooth: false
+      - heading: Wi-Fi
+      - row:
+          children:
+            - id: radios
+              chart:
+                title: Networks
+                description: Each access point's SSIDs with radio, channel and link quality.
+                metric:
+                  name: wifi_network_quality
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                view: latest
+                render: table
+                columns:
+                  - label: nodename
+                    title: Access point
+                  - label: ssid
+                    title: SSID
+                  - label: device
+                    title: Radio
+                  - label: channel
+                    title: Channel
+                  - label: value
+                    title: Quality
+            - id: stations-per-ap
+              chart:
+                title: Clients per access point
+                description: Associated Wi-Fi stations on each access point, all SSIDs together.
+                metric:
+                  name: wifi_stations
+                aggregate:
+                  op: sum
+                  by:
+                    - instance
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                legend:
+                  - nodename
+                stack: true
+                smooth: false
+      - heading: Wi-Fi clients
+      - id: clients
+        chart:
+          title: Clients
+          description: Associated stations with the hostname and address the router's DHCP server knows for their MAC, and their current signal; less negative is stronger.
+          metric:
+            name: wifi_station_signal_dbm
+          enrich:
+            info: dnsmasq_lease_info
+            keys:
+              - mac
+            labels:
+              - hostname
+              - ip
+          view: latest
+          render: table
+          unit: dBm
+          columns:
+            - label: hostname
+              title: Hostname
+            - label: ip
+              title: Address
+            - label: mac
+              title: MAC
+            - label: instance
+              title: Access point
+            - label: ifname
+              title: Interface
+            - label: value
+              title: Signal
+      - row:
+          children:
+            - id: client-signal
+              chart:
+                title: Client signal
+                description: Received signal of each station; less negative is stronger.
+                metric:
+                  name: wifi_station_signal_dbm
+                aggregate:
+                  op: max
+                  by:
+                    - mac
+                enrich:
+                  info: dnsmasq_lease_info
+                  keys:
+                    - mac
+                  labels:
+                    - hostname
+                legend:
+                  - hostname
+                  - mac
+                unit: dBm
+                smooth: false
+            - id: client-link-rate
+              chart:
+                title: Client link rate
+                description: Negotiated receive and transmit rates of each station.
+                series:
+                  - name: wifi_station_receive_kilobits_per_second
+                    role: receive
+                  - name: wifi_station_transmit_kilobits_per_second
+                    role: transmit
+                aggregate:
+                  op: sum
+                  by:
+                    - mac
+                enrich:
+                  info: dnsmasq_lease_info
+                  keys:
+                    - mac
+                  labels:
+                    - hostname
+                legend:
+                  - hostname
+                  - mac
+                unit: kbit/s
+                smooth: false
+      - row:
+          children:
+            - id: client-packets
+              chart:
+                title: Client packets
+                description: Packets received from and sent to each station.
+                series:
+                  - name: wifi_station_receive_packets_total
+                    role: receive
+                  - name: wifi_station_transmit_packets_total
+                    role: transmit
+                aggregate:
+                  op: sum
+                  by:
+                    - mac
+                enrich:
+                  info: dnsmasq_lease_info
+                  keys:
+                    - mac
+                  labels:
+                    - hostname
+                legend:
+                  - hostname
+                  - mac
+            - id: client-throughput
+              chart:
+                title: Client expected throughput
+                description: Throughput the driver expects for each station at its current rate and signal.
+                metric:
+                  name: wifi_station_expected_throughput_kilobits_per_second
+                aggregate:
+                  op: max
+                  by:
+                    - mac
+                enrich:
+                  info: dnsmasq_lease_info
+                  keys:
+                    - mac
+                  labels:
+                    - hostname
+                legend:
+                  - hostname
+                  - mac
+                unit: kbit/s
+                smooth: false
+      - heading: LTE uplink
+      - row:
+          children:
+            - id: lte-state
+              chart:
+                title: Modem state
+                description: ModemManager state and access technology of the router's LTE modem.
+                metric:
+                  name: modemmanager_modem_state
+                render: state
+            - id: lte-traffic
+              chart:
+                title: LTE traffic
+                description: Traffic on the router's LTE interface.
+                series:
+                  - name: node_network_receive_bytes_total
+                    role: receive
+                    legend: Receive
+                  - name: node_network_transmit_bytes_total
+                    role: transmit
+                    legend: Transmit
+                match:
+                  device: wwan0
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                aggregate:
+                  op: sum
+                unit: bytes
+            - id: lte-temperature
+              chart:
+                title: Modem temperature
+                metric:
+                  name: modemmanager_modem_temperature_celsius
+                legend:
+                  - sensor
+                unit: celsius
+                smooth: false
+      - heading: Device health
+      - row:
+          children:
+            - id: cpu
+              chart:
+                title: CPU
+                description: Busy CPU time of each device, in cores.
+                metric:
+                  name: node_cpu_seconds_total
+                match:
+                  mode:
+                    notIn:
+                      - idle
+                      - iowait
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                aggregate:
+                  op: sum
+                  by:
+                    - instance
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                legend:
+                  - nodename
+                unit: cores
+            - id: load
+              chart:
+                title: Load
+                description: One-minute load average.
+                metric:
+                  name: node_load1
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                legend:
+                  - nodename
+            - id: soc-temperature
+              chart:
+                title: SoC temperature
+                metric:
+                  name: node_thermal_zone_temp
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                enrich:
+                  info: node_uname_info
+                  keys:
+                    - instance
+                  labels:
+                    - nodename
+                legend:
+                  - nodename
+                  - zone
+                unit: celsius
+                smooth: false
+      - row:
+          children:
+            - id: memory
+              chart:
+                title: Memory
+                description: Memory in use against total RAM. /tmp is RAM on OpenWrt and counts here too.
+                meters:
+                  - title: Memory
+                    free:
+                      name: node_memory_MemAvailable_bytes
+                    capacity:
+                      name: node_memory_MemTotal_bytes
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                aggregate:
+                  op: sum
+                  by:
+                    - instance
+                columns:
+                  - label: instance
+                    title: Address
+            - id: filesystems
+              chart:
+                title: Filesystems
+                description: Flash overlay and RAM-backed /tmp space.
+                meters:
+                  - title: Space
+                    free:
+                      name: node_filesystem_avail_bytes
+                    capacity:
+                      name: node_filesystem_size_bytes
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                aggregate:
+                  op: sum
+                  by:
+                    - instance
+                    - mountpoint
+                columns:
+                  - label: instance
+                    title: Address
+                  - label: mountpoint
+                    title: Mount
+            - id: conntrack
+              chart:
+                title: Connection tracking
+                description: Tracked connections against the kernel's table size.
+                meters:
+                  - title: Connections
+                    used:
+                      name: node_nf_conntrack_entries
+                    capacity:
+                      name: node_nf_conntrack_entries_limit
+                where:
+                  info: node_openwrt_info
+                  keys:
+                    - instance
+                aggregate:
+                  op: sum
+                  by:
+                    - instance
+                columns:
+                  - label: instance
+                    title: Address
+      - id: interfaces
+        chart:
+          title: Interface traffic
+          description: Busiest network interfaces across all devices.
+          series:
+            - name: node_network_receive_bytes_total
+              role: receive
+            - name: node_network_transmit_bytes_total
+              role: transmit
+          match:
+            device:
+              nre: lo|br-.*
+          where:
+            info: node_openwrt_info
+            keys:
+              - instance
+          aggregate:
+            op: sum
+            by:
+              - instance
+              - device
+          top:
+            count: 8
+          enrich:
+            info: node_uname_info
+            keys:
+              - instance
+            labels:
+              - nodename
+          legend:
+            - nodename
+            - device
+          unit: bytes

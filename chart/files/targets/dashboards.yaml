@@ -4,7 +4,7 @@ metadata:
   name: targets
 spec:
   title: Monitoring targets
-  description: Prometheus scrape health across all jobs. Up is 1 for a successful scrape and 0 for a failed scrape; missing targets are gaps. Inspect individual instances and scrape duration or sample counts.
+  description: Prometheus target availability, scrape duration and sample counts across jobs and instances.
   prometheusRef:
     namespace: monitoring
     name: prometheus
@@ -32,16 +32,128 @@ spec:
       - heading: Scrape health
       - row:
           children:
-            - chartRef: targets-availability
+            - id: targets-availability
+              chart:
+                title: Targets responding by job
+                top:
+                  count: 100
+                  at: end
+                description: Fraction of discovered targets whose most recent scrape succeeded. Missing or removed targets are gaps, not successful scrapes.
+                metric:
+                  name: up
+                aggregate:
+                  op: avg
+                  by:
+                    - job
+                unit: ratio
+                min: 0
+                max: 1
+                smooth: false
+                legend:
+                  - job
+                details:
+                  splitBy:
+                    - instance
               height: 320
-            - chartRef: targets-count
+            - id: targets-count
+              chart:
+                title: Responding and discovered targets
+                description: Successful scrapes compared with all targets that still publish an up sample. A removed target is not included in the discovered count.
+                smooth: false
+                min: 0
+                series:
+                  - name: up
+                    legend: Responding
+                    color: '#2fb990'
+                    aggregate:
+                      op: sum
+                  - name: up
+                    legend: Discovered
+                    color: '#38bdf8'
+                    aggregate:
+                      op: count
               height: 320
-      - chartRef: targets-up
+      - id: targets-up
+        chart:
+          title: Target up/down durations
+          render: duration
+          duration:
+            values:
+              - value: 1
+                label: Up
+                color: '#2fb990'
+              - value: 0
+                label: Down
+                color: '#e5484d'
+          stateOrder:
+            - Down
+            - Up
+          description: Green intervals are successful scrapes (up=1); red intervals are failed scrapes (up=0). Labels show observed duration within the window; gaps mean no sample.
+          metric:
+            name: up
+          aggregate:
+            op: min
+            by:
+              - job
+              - instance
+              - namespace
+              - node
+              - pod
+              - endpoint
+          min: 0
+          max: 1
+          smooth: false
+          legend:
+            - job
+            - instance
+            - namespace
+            - node
+            - pod
+          details:
+            splitBy: []
         height: 480
       - heading: Scrape diagnostics
       - row:
           children:
-            - chartRef: targets-scrape-duration
+            - id: targets-scrape-duration
+              chart:
+                title: Slowest scrape by job
+                top:
+                  count: 100
+                  at: end
+                description: Maximum scrape duration among targets in each job. Open the chart to split by instance.
+                metric:
+                  name: scrape_duration_seconds
+                aggregate:
+                  op: max
+                  by:
+                    - job
+                min: 0
+                smooth: false
+                legend:
+                  - job
+                details:
+                  splitBy:
+                    - instance
               height: 320
-            - chartRef: targets-scrape-samples
+            - id: targets-scrape-samples
+              chart:
+                title: Samples scraped by job
+                top:
+                  count: 100
+                  at: end
+                description: Samples exposed by each job per scrape, before metric relabeling. Failed scrapes may return zero samples.
+                metric:
+                  name: scrape_samples_scraped
+                aggregate:
+                  op: sum
+                  by:
+                    - job
+                min: 0
+                smooth: false
+                legend:
+                  - job
+                details:
+                  splitBy:
+                    - instance
               height: 320

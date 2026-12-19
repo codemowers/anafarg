@@ -27,7 +27,7 @@ spec:
       - "false"
       - api-1
 `);
-const settings = { p: "monitoring/prometheus", vars: new Map([["channel", ["1", "2"]], ["namespace", ["radio"]]]), by: [], split: "channel", range: "6h" };
+const settings = { p: "Prometheus/monitoring/prometheus", vars: new Map([["channel", ["1", "2"]], ["namespace", ["radio"]]]), by: [], split: "channel", range: "6h" };
 const repeated = chartYAML(settings, { job: "radio", name: "power_dbfs", type: "heatmap" });
 assert.match(repeated, /kind: ClusterDashboard\n/);
 assert.match(repeated, /repeat:\n\s+by: channel\n/);
@@ -43,3 +43,7 @@ assert.deepEqual(filtered.by, ["source"]);
 const labels = [{ name: "channel", values: ["1", "2"] }, { name: "source", values: ["a", "b"] }, { name: "constant", values: ["one"] }];
 assert.deepEqual(breakdownLabels(labels, filtered.vars).map((l) => l.name), ["source"]);
 assert.deepEqual(breakdownLabels(labels, new Map([["channel", ["1"]], ["source", ["a"]]])), []);
+
+const topChart = chartYAML({ ...settings, split: "", top: "10" }, { job: "radio", name: "power_dbfs", type: "heatmap" });
+assert.match(topChart, /count: 10/);
+assert.doesNotMatch(topChart, /at: end/, "default Top ranking should not be serialized");

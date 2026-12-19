@@ -73,6 +73,9 @@ var durationAliases = map[string]string{
 
 // Normalize accepts common exporter abbreviations without changing values.
 func Normalize(unit string) string {
+	if physical, ok := map[string]string{"metre": "meters", "degree": "degrees", "pascal": "pascals", "metre_per_second": "meters_per_second", "metre_per_second_squared": "meters_per_second_squared"}[unit]; ok {
+		return physical
+	}
 	if unit == "dbm" {
 		return "dBm"
 	}
@@ -97,6 +100,7 @@ func TimeSuffix(name string) (string, string) {
 var symbols = map[string]string{
 	"hertz": "Hz", "celsius": "°C", "kelvin": "K", "volts": "V", "amperes": "A",
 	"watts": "W", "joules": "J", "meters": "m", "grams": "g",
+	"pascals": "Pa", "degrees": "°", "meters_per_second": "m/s", "meters_per_second_squared": "m/s²",
 }
 
 // IsTimeUnit reports units formatted as durations.

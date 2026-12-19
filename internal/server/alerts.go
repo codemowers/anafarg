@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/codemowers/anafarg/internal/api/v1alpha1"
 	"net/http"
 	"sort"
 	"strings"
@@ -35,7 +36,7 @@ func (s *Server) alertRules(w http.ResponseWriter, r *http.Request, a *access) {
 		writeError(w, http.StatusForbidden, "forbidden", "Rule inventory and input checks require cluster-wide data access.")
 		return
 	}
-	ref, err := s.promRef(nil, a.d.Spec.PrometheusRef)
+	ref, err := s.promRef(nil, v1alpha1.SourceReference(a.d.Spec.PrometheusRef, a.d.Spec.DataSourceRef))
 	if err != nil {
 		writeError(w, 400, "configuration", err.Error())
 		return
@@ -100,7 +101,7 @@ func (s *Server) alertRules(w http.ResponseWriter, r *http.Request, a *access) {
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	writeJSON(w, 200, map[string]any{"rules": out, "at": now, "prometheus": ref.String()}, "private, no-store")
+	writeJSON(w, 200, map[string]any{"rules": out, "at": now, "prometheus": ref.SourcePath()}, "private, no-store")
 }
 
 // ruleInputs preserves exact matchers, range windows, offsets and @ modifiers.

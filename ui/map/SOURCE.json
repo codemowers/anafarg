@@ -1,0 +1,10 @@
+{
+  "maplibre": "5.24.1",
+  "sha256": {
+    "MAPLIBRE-LICENSE.txt": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2",
+    "maplibre-gl.css": "ab1e70d59ec40465bae7e7030da2f3ccf28133fd502e62bd598eefbadfd7a732",
+    "maplibre-gl.js": "a9c9e2aa36d4d5b63b131f27c1272f1a28883eeecc0eddd1e0dbfae4033bc7c9",
+    "trajectory-map.js": "df619ea44b7312955b6c7383a38d3ffd33b0282b8e9828e80f03d18c95caa74c",
+    "trajectory3d.js": "e9f99ce66ab86dc1bd8a396b0a34108f5d5f433487c216218b27d310399e42ee"
+  }
+}

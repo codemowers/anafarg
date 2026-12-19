@@ -35,7 +35,7 @@ helm upgrade --install anafarg oci://ghcr.io/codemowers/charts/anafarg --version
   --namespace monitoring -f values.yaml --wait
 ```
 
-The chart's image is pinned by digest and built for amd64 and arm64. Open `https://anafarg.<your domain>/`. To turn off the bundled dashboards, set `provision.dashboards: false`.
+The chart's image is pinned by digest and built for amd64 and arm64. Open `https://anafarg.<your domain>/`. Bundled dashboards are listed in `provision.dashboards`; remove entries to skip them, or set it to `[]` to install none.
 
 Next steps: [operations](docs/operations.md) covers values, OIDC with other providers, runtime settings and local development. [Prometheus multitenancy](docs/prometheus-multitenancy.md) covers what a multi-user cluster needs.
 
@@ -46,4 +46,3 @@ Next steps: [operations](docs/operations.md) covers values, OIDC with other prov
 - [Dashboard links](docs/sharing.md): publishing dashboards publicly or by unlisted URL
 - [Embedding and displays](docs/displays.md): web components and `anafarg-fb` for walls and old clients
 - [Operations](docs/operations.md): deployment, configuration and development
-- [Examples](examples/README.md): optional dashboards outside the bundled chart

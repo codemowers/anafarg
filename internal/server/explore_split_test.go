@@ -61,7 +61,7 @@ func TestExplorerSplitsBeforeHistogramPooling(t *testing.T) {
 	}))
 	defer prom.Close()
 	s.Registry = &catalog.Registry{Resolver: catalog.StaticResolver{s.DefaultPrometheus.String(): prom.URL}, Timeout: time.Second}
-	base := "/api/v1/prometheus/monitoring/prometheus/explore?job=radio&family=power_dbfs&agg=sum&split=channel"
+	base := "/api/v1/sources/Prometheus/monitoring/prometheus/explore?job=radio&family=power_dbfs&agg=sum&split=channel"
 	code, body := status(t, s.Handler(), base)
 	if code != 200 {
 		t.Fatalf("%d: %s", code, body)

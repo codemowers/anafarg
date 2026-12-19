@@ -94,8 +94,12 @@ func (s *Server) panelSource(w http.ResponseWriter, r *http.Request, a *access) 
 		if chart, ok := s.Store.Chart(pn.ChartRef); ok {
 			name, spec = chart.Name, chart.Spec
 		}
-	} else if spec.PrometheusRef == nil {
-		spec.PrometheusRef = &pn.Ref
+	} else if v1alpha1.SourceReference(spec.PrometheusRef, spec.DataSourceRef) == nil {
+		if pn.Ref.SourceKind() == "Prometheus" {
+			spec.PrometheusRef = &pn.Ref
+		} else {
+			spec.DataSourceRef = &pn.Ref
+		}
 	}
 	writeSource(w, v1alpha1.KindClusterChart, name, spec)
 }

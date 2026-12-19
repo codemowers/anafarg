@@ -340,13 +340,13 @@ func TestExplorer(t *testing.T) {
 	s, _ := newTestServer(t)
 	h := s.Handler()
 	for path, want := range map[string]int{
-		"/api/v1/prometheus": 200,
-		"/api/v1/prometheus/monitoring/prometheus/catalog":                                                              200,
-		"/api/v1/prometheus/monitoring/prometheus/explore?job=node&family=node_cpu_seconds_total":                       200,
-		"/api/v1/prometheus/monitoring/prometheus/explore?job=node&family=node_cpu_seconds_total&agg=sum&by=node&top=3": 200,
-		"/api/v1/prometheus/monitoring/prometheus/explore?job=other&family=node_cpu_seconds_total":                      403,
-		"/api/v1/prometheus/monitoring/prometheus/explore?job=node&family=node_cpu_seconds_total&agg=bogus":             200,
-		"/api/v1/prometheus/monitoring/prometheus/explore/labels?job=node":                                              200,
+		"/api/v1/sources": 200,
+		"/api/v1/sources/Prometheus/monitoring/prometheus/catalog":                                                              200,
+		"/api/v1/sources/Prometheus/monitoring/prometheus/explore?job=node&family=node_cpu_seconds_total":                       200,
+		"/api/v1/sources/Prometheus/monitoring/prometheus/explore?job=node&family=node_cpu_seconds_total&agg=sum&by=node&top=3": 200,
+		"/api/v1/sources/Prometheus/monitoring/prometheus/explore?job=other&family=node_cpu_seconds_total":                      403,
+		"/api/v1/sources/Prometheus/monitoring/prometheus/explore?job=node&family=node_cpu_seconds_total&agg=bogus":             200,
+		"/api/v1/sources/Prometheus/monitoring/prometheus/explore/labels?job=node":                                              200,
 	} {
 		code, body := status(t, h, path)
 		if code != want {
@@ -367,7 +367,9 @@ func TestSelectedTimeParams(t *testing.T) {
 		{"range=30s&end=2026-11-22T12:00:00Z", true},
 		{"range=30s", false}, {"range=1h&end=invalid", false},
 		{"range=1h&end=0001-01-01T00:00:00Z", false},
-		{"range=14s&end=2026-11-22T12:00:00Z", false},
+		{"range=14s&end=2026-11-22T12:00:00Z", true},
+		{"range=500ms&end=2026-11-22T12:00:00Z", true},
+		{"range=500us&end=2026-11-22T12:00:00Z", false},
 		{"range=25h&end=2026-11-22T12:00:00Z", false},
 	} {
 		r := httptest.NewRequest("GET", "/?"+tc.query, nil)

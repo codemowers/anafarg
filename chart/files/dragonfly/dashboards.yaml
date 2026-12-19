@@ -1,0 +1,282 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: dragonfly
+spec:
+  title: Dragonfly
+  description: Memory, clients, command activity, keyspace, replication and persistence.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  variables:
+    - label: namespace
+      title: Namespace
+      context: namespace
+      source:
+        name: dragonfly_master
+    - label: pod
+      title: Pod
+      context: pod
+      source:
+        name: dragonfly_master
+    - label: db
+      title: Database
+      source:
+        name: dragonfly_db_keys
+  layout:
+    stack:
+      - heading: Instance health
+      - row:
+          children:
+            - id: roles
+              chart:
+                title: Primary and replica roles
+                metric:
+                  name: dragonfly_master
+                aggregate:
+                  op: max
+                  by: &id001
+                    - namespace
+                    - pod
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                render: duration
+                duration:
+                  values:
+                    - value: 0
+                      label: Replica
+                    - value: 1
+                      label: Primary
+            - id: clients
+              chart:
+                title: Client connections
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: connections
+                series:
+                  - name: dragonfly_connected_clients
+                    legend: Connected
+                  - name: dragonfly_blocked_clients
+                    legend: Blocked
+      - row:
+          children:
+            - id: memory
+              chart:
+                title: Memory capacity
+                meters:
+                  - title: Memory
+                    used:
+                      name: dragonfly_memory_used_bytes
+                    capacity:
+                      name: dragonfly_memory_max_bytes
+                    unit: bytes
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+            - id: memory-resident
+              chart:
+                title: Resident and peak memory
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: bytes
+                series:
+                  - name: dragonfly_used_memory_rss_bytes
+                    legend: Resident
+                  - name: dragonfly_memory_used_peak_bytes
+                    legend: Peak used
+      - heading: Command activity
+      - row:
+          children:
+            - id: command-rate
+              chart:
+                title: Command throughput
+                metric:
+                  name: dragonfly_commands_processed_total
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: commands
+            - id: command-types
+              chart:
+                title: Busiest commands
+                metric:
+                  name: dragonfly_commands_total
+                aggregate:
+                  op: sum
+                  by: &id002
+                    - namespace
+                    - pod
+                    - cmd
+                legend: *id002
+                details:
+                  splitBy:
+                    - cmd
+                unit: commands
+                stack: true
+                top:
+                  count: 8
+                  others: true
+      - row:
+          children:
+            - id: command-latency
+              chart:
+                title: Average command latency
+                aggregate:
+                  op: sum
+                  by: &id003
+                    - namespace
+                    - pod
+                    - cmd
+                legend: *id003
+                details:
+                  splitBy:
+                    - pod
+                unit: seconds
+                combine:
+                  op: ratio
+                  of:
+                    - name: dragonfly_commands_duration_seconds
+                    - name: dragonfly_commands_total
+                  denominator: positive
+            - id: bandwidth
+              chart:
+                title: Network traffic
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: bytes
+                series:
+                  - name: dragonfly_net_input_bytes_total
+                    legend: Received
+                    role: receive
+                  - name: dragonfly_net_output_bytes_total
+                    legend: Sent
+                    role: transmit
+      - heading: Keyspace and queues
+      - row:
+          children:
+            - id: keyspace-lookups
+              chart:
+                title: Keyspace hits and misses
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: operations
+                series:
+                  - name: dragonfly_keyspace_hits_total
+                    legend: Hits
+                  - name: dragonfly_keyspace_misses_total
+                    legend: Misses
+            - id: keys
+              chart:
+                title: Stored and expiring keys
+                aggregate:
+                  op: sum
+                  by: &id004
+                    - namespace
+                    - pod
+                    - db
+                legend: *id004
+                details:
+                  splitBy:
+                    - pod
+                unit: keys
+                series:
+                  - name: dragonfly_db_keys
+                    legend: Keys
+                  - name: dragonfly_db_keys_expiring
+                    legend: Expiring
+      - row:
+          children:
+            - id: pipeline-queue
+              chart:
+                title: Pipeline queue length
+                metric:
+                  name: dragonfly_pipeline_queue_length
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: commands
+            - id: pipeline-throttling
+              chart:
+                title: Pipeline throttling
+                metric:
+                  name: dragonfly_pipeline_throttle_total
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: events
+      - heading: Replication and persistence
+      - row:
+          children:
+            - id: replica-lag
+              chart:
+                title: Connected replica lag
+                metric:
+                  name: dragonfly_connected_replica_lag_records
+                aggregate:
+                  op: max
+                  by: &id005
+                    - namespace
+                    - pod
+                    - replica_ip
+                legend: *id005
+                details:
+                  splitBy:
+                    - pod
+                unit: records
+            - id: persistence-failures
+              chart:
+                title: Backup and restore failures
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: events
+                series:
+                  - name: dragonfly_failed_backups_total
+                    legend: Backup failures
+                  - name: dragonfly_failed_restores_total
+                    legend: Restore failures

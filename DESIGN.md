@@ -19,7 +19,7 @@ Status: the Go service implements cluster-scoped kinds, discovery, the typed com
 - **Layout:** dashboards stack vertically. Charts declare their minimum width; rows wrap and distribute width proportionally by weight. Stack weights scale preferred heights.
 - **One renderer:** a single Go renderer draws every output, so a chart looks the same in a browser and on a wall screen driven by `anafarg-fb`.
 - **Authentication:** OIDC with Kubernetes RBAC is the default. Dashboards are private; separate link resources publish them publicly or by unlisted URL. An installation can instead run anonymously.
-- **Pure Go:** no cgo or C libraries. The browser UI has no dependencies and no build step.
+- **Pure Go:** no cgo or C libraries. The browser UI has no build step. At the user’s explicit request, geographic charts vendor the shared MapLibre renderer for interactive 2D/3D; other views remain dependency-free. Native SVG/raster exports retain a projected coordinate renderer.
 
 Out of scope: alert management, logs, traces, plugins, dashboard scripts, drag-and-drop authoring, arbitrary CSS and Grafana JSON compatibility. Prometheus remains responsible for collection, storage, recording rules and alerting. Complex expressions are exposed through recording rules rather than by growing the chart language indefinitely.
 
@@ -29,13 +29,14 @@ API group `anafarg.codemowers.io/v1alpha1`.
 
 | Kind | Scope | Responsibility | Status |
 | --- | --- | --- | --- |
+| `DataSource`, `ClusterDataSource` | Namespace / Cluster | Prometheus-compatible backend, tenancy, credentials and optional finite archive catalog; one shared spec | Implemented |
 | `ClusterChart` | Cluster | Render discovered families: selection, matchers, aggregation, top-N, derived values, info joins, view, legend, colors | Implemented |
 | `ClusterDashboard` | Cluster | Stack charts into a layout; variables with host context; time defaults; colors; whether namespaces may share it | Implemented |
 | `ClusterDashboardLink` | Cluster | Publish a ClusterDashboard with a chosen scope (all series or namespaces) | Implemented |
 | `DashboardLink` | Namespace | Publish a shareable ClusterDashboard, limited to the link's own namespace | Implemented |
 | `Chart`, `Dashboard` | Namespace | The same specs for teams running their own Prometheus | Planned |
 
-There is no DataSource kind. Charts and dashboards reference a Prometheus Operator `Prometheus` directly:
+Charts and dashboards select a `DataSource` or `ClusterDataSource` through `dataSourceRef`, or reference a queryable Prometheus Operator resource directly through `prometheusRef`. The source kinds share one Go spec and generated schema; scope determines reference and Secret resolution. See [query backends and finite archives](docs/data-sources.md). Direct Operator selection remains:
 
 ```yaml
 prometheusRef: {namespace: monitoring, name: prometheus}

@@ -1,0 +1,294 @@
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: cloudnativepg
+spec:
+  title: CloudNativePG
+  description: PostgreSQL availability, transactions, database activity, storage, replication and WAL archiving.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  variables:
+    - label: namespace
+      title: Namespace
+      context: namespace
+      source:
+        name: cnpg_collector_up
+    - label: pod
+      title: Pod
+      context: pod
+      source:
+        name: cnpg_collector_up
+    - label: datname
+      title: Database
+      source:
+        name: cnpg_pg_database_size_bytes
+  layout:
+    stack:
+      - heading: PostgreSQL health
+      - row:
+          children:
+            - id: availability
+              chart:
+                title: PostgreSQL availability
+                metric:
+                  name: cnpg_collector_up
+                aggregate:
+                  op: max
+                  by: &id001
+                    - namespace
+                    - pod
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                render: duration
+                duration:
+                  values:
+                    - value: 0
+                      label: Unavailable
+                    - value: 1
+                      label: Available
+            - id: roles
+              chart:
+                title: Primary and replica roles
+                metric:
+                  name: cnpg_pg_replication_in_recovery
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                render: duration
+                duration:
+                  values:
+                    - value: 0
+                      label: Primary
+                    - value: 1
+                      label: Replica
+      - row:
+          children:
+            - id: collection-errors
+              chart:
+                title: Metrics collection
+                metric:
+                  name: cnpg_collector_last_collection_error
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                render: duration
+                duration:
+                  values:
+                    - value: 0
+                      label: Healthy
+                    - value: 1
+                      label: Collection error
+            - id: fencing
+              chart:
+                title: Instance fencing
+                metric:
+                  name: cnpg_collector_fencing_on
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                render: duration
+                duration:
+                  values:
+                    - value: 0
+                      label: Unfenced
+                    - value: 1
+                      label: Fenced
+      - heading: Transactions
+      - row:
+          children:
+            - id: transactions
+              chart:
+                title: Committed and rolled-back transactions
+                aggregate:
+                  op: sum
+                  by: &id002
+                    - namespace
+                    - pod
+                    - datname
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: transactions
+                series:
+                  - name: cnpg_pg_stat_database_xact_commit
+                    legend: Committed
+                  - name: cnpg_pg_stat_database_xact_rollback
+                    legend: Rolled back
+      - heading: Database storage and activity
+      - row:
+          children:
+            - id: database-size
+              chart:
+                title: Database size
+                metric:
+                  name: cnpg_pg_database_size_bytes
+                aggregate:
+                  op: max
+                  by: *id002
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: bytes
+            - id: temporary-writes
+              chart:
+                title: Temporary file writes
+                metric:
+                  name: cnpg_pg_stat_database_temp_bytes
+                aggregate:
+                  op: sum
+                  by: *id002
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: bytes
+      - row:
+          children:
+            - id: block-access
+              chart:
+                title: Buffer-cache hits and disk block reads
+                aggregate:
+                  op: sum
+                  by: *id002
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: blocks
+                series:
+                  - name: cnpg_pg_stat_database_blks_hit
+                    legend: Cache hits
+                  - name: cnpg_pg_stat_database_blks_read
+                    legend: Disk reads
+            - id: deadlocks
+              chart:
+                title: Deadlocks
+                metric:
+                  name: cnpg_pg_stat_database_deadlocks
+                aggregate:
+                  op: sum
+                  by: *id002
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: events
+      - row:
+          children:
+            - id: row-writes
+              chart:
+                title: Rows inserted, updated and deleted
+                aggregate:
+                  op: sum
+                  by: *id002
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: rows
+                series:
+                  - name: cnpg_pg_stat_database_tup_inserted
+                    legend: Inserted
+                  - name: cnpg_pg_stat_database_tup_updated
+                    legend: Updated
+                  - name: cnpg_pg_stat_database_tup_deleted
+                    legend: Deleted
+            - id: xid-age
+              chart:
+                title: Transaction ID age
+                metric:
+                  name: cnpg_pg_database_xid_age
+                aggregate:
+                  op: max
+                  by: *id002
+                legend: *id002
+                details:
+                  splitBy:
+                    - pod
+                unit: transactions
+      - heading: Replication and WAL archiving
+      - row:
+          children:
+            - id: replication-lag
+              chart:
+                title: Replication lag
+                metric:
+                  name: cnpg_pg_replication_lag
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: seconds
+            - id: wal-receiver
+              chart:
+                title: WAL receiver activity
+                metric:
+                  name: cnpg_pg_replication_is_wal_receiver_up
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                render: duration
+                duration:
+                  values:
+                    - value: 0
+                      label: Inactive
+                    - value: 1
+                      label: Running
+      - row:
+          children:
+            - id: wal-archiving
+              chart:
+                title: WAL archive attempts
+                aggregate:
+                  op: sum
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: files
+                series:
+                  - name: cnpg_pg_stat_archiver_archived_count
+                    legend: Archived
+                  - name: cnpg_pg_stat_archiver_failed_count
+                    legend: Failed
+            - id: since-archive
+              chart:
+                title: Time since last WAL archive
+                metric:
+                  name: cnpg_pg_stat_archiver_seconds_since_last_archival
+                aggregate:
+                  op: max
+                  by: *id001
+                legend: *id001
+                details:
+                  splitBy:
+                    - pod
+                unit: seconds

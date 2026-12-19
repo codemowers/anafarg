@@ -79,6 +79,17 @@ func (s *Server) expand(ctx context.Context, d *v1alpha1.ClusterDashboard) *Expa
 
 func (s *Server) expandItems(ctx context.Context, d *v1alpha1.ClusterDashboard, items []v1alpha1.LayoutItem) *Expanded {
 	e := &Expanded{Dashboard: d, Panels: map[string]*Panel{}, Repeats: map[string]*repeatTemplate{}}
+	catalogs := map[v1alpha1.ObjectRef]*catalog.Catalog{}
+	discovered := func(ref v1alpha1.ObjectRef) *catalog.Catalog {
+		c, ok := catalogs[ref]
+		if !ok && s.Registry != nil {
+			if src, err := s.Registry.Source(ctx, ref); err == nil {
+				c, _ = src.Catalog(ctx)
+			}
+			catalogs[ref] = c
+		}
+		return c
+	}
 	var walk func(items []v1alpha1.LayoutItem) []layout.Item
 	walk = func(items []v1alpha1.LayoutItem) []layout.Item {
 		var out []layout.Item
@@ -90,7 +101,9 @@ func (s *Server) expandItems(ctx context.Context, d *v1alpha1.ClusterDashboard, 
 				out = append(out, it)
 			case source.Row != nil:
 				it.Row = &layout.Row{Children: walk(source.Row.Children)}
-				out = append(out, it)
+				if len(it.Row.Children) > 0 {
+					out = append(out, it)
+				}
 			case source.Catalog != nil:
 				out = append(out, s.expandCatalog(ctx, e, d, source)...)
 			case source.ChartRef != "" || source.Chart != nil:
@@ -108,13 +121,16 @@ func (s *Server) expandItems(ctx context.Context, d *v1alpha1.ClusterDashboard, 
 					p.Spec = &spec
 				}
 				if p.Spec != nil {
-					ref, err := s.promRef(p.Spec.PrometheusRef, d.Spec.PrometheusRef)
+					ref, err := s.promRef(v1alpha1.SourceReference(p.Spec.PrometheusRef, p.Spec.DataSourceRef), v1alpha1.SourceReference(d.Spec.PrometheusRef, d.Spec.DataSourceRef))
 					if err != nil {
 						p.Error = err.Error()
 					}
 					p.Ref = ref
 					if p.Spec.Title == "" && source.ChartRef != "" {
 						p.Spec.Title = source.ChartRef
+					}
+					if err == nil && onlyOptionalSeries(p.Spec) && optionalSeriesMissing(p.Spec, discovered(ref)) {
+						continue
 					}
 				}
 				e.Panels[it.ID] = p
@@ -124,15 +140,73 @@ func (s *Server) expandItems(ctx context.Context, d *v1alpha1.ClusterDashboard, 
 				out = append(out, it)
 			}
 		}
-		return out
+		return withoutEmptyHeadings(out)
 	}
 	e.Layout = walk(items)
 	return e
 }
 
+// optionalSeriesMissing reports a chart made only of optional series, none of
+// which is discovered. Such a panel is hidden instead of showing an error.
+// Unknown discovery (nil catalog) never hides a panel.
+func optionalSeriesMissing(spec *v1alpha1.ChartSpec, c *catalog.Catalog) bool {
+	if c == nil || !onlyOptionalSeries(spec) {
+		return false
+	}
+	exists := func(f v1alpha1.FamilyRef) bool {
+		for _, ref := range c.FamilyRefs(f.Job, f.Name) {
+			if _, ok := c.Family(ref.Job, ref.Name); ok {
+				return true
+			}
+		}
+		return false
+	}
+	for _, series := range spec.Series {
+		if series.Combine == nil {
+			if exists(v1alpha1.FamilyRef{Job: series.Job, Name: series.Name}) {
+				return false
+			}
+			continue
+		}
+		complete := true
+		for _, f := range series.Combine.Of {
+			complete = complete && exists(f)
+		}
+		if complete {
+			return false
+		}
+	}
+	return true
+}
+
+// onlyOptionalSeries is checked before discovery, so other charts cost nothing.
+func onlyOptionalSeries(spec *v1alpha1.ChartSpec) bool {
+	if len(spec.Series) == 0 || spec.Metric != nil || spec.Combine != nil || len(spec.Meters) > 0 || spec.Geo != nil {
+		return false
+	}
+	for _, series := range spec.Series {
+		if !series.Optional {
+			return false
+		}
+	}
+	return true
+}
+
+// withoutEmptyHeadings drops headings whose section has no remaining items.
+func withoutEmptyHeadings(items []layout.Item) []layout.Item {
+	out := make([]layout.Item, 0, len(items))
+	for i, it := range items {
+		if it.Heading != "" && (i+1 == len(items) || items[i+1].Heading != "") {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 func (s *Server) expandCatalog(ctx context.Context, e *Expanded, d *v1alpha1.ClusterDashboard, it v1alpha1.LayoutItem) []layout.Item {
 	cat := it.Catalog
-	ref, err := s.promRef(nil, d.Spec.PrometheusRef)
+	ref, err := s.promRef(nil, v1alpha1.SourceReference(d.Spec.PrometheusRef, d.Spec.DataSourceRef))
 	if err != nil {
 		return nil
 	}
@@ -186,14 +260,17 @@ func (s *Server) expandCatalog(ctx context.Context, e *Expanded, d *v1alpha1.Clu
 
 // Request parameters common to evaluations.
 type evalParams struct {
-	Fixed bool // Query a historical interval instead of following the clock.
-	Vars  map[string][]string
-	Range time.Duration
-	Width float64
-	Now   time.Time
+	Dataset       string
+	RangeExplicit bool
+	Fixed         bool // Query a historical interval instead of following the clock.
+	Vars          map[string][]string
+	Range         time.Duration
+	Width         float64
+	Now           time.Time
 }
 
 var niceSteps = []time.Duration{
+	time.Millisecond, 10 * time.Millisecond, 50 * time.Millisecond, 100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second,
 	15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute,
 	10 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour,
 	6 * time.Hour, 12 * time.Hour, 24 * time.Hour,
@@ -201,12 +278,18 @@ var niceSteps = []time.Duration{
 
 // StepFor picks a nice step giving about one point per two pixels.
 func StepFor(span time.Duration, width float64) time.Duration {
+	return StepForMinimum(span, width, 15*time.Second)
+}
+func StepForMinimum(span time.Duration, width float64, minimum time.Duration) time.Duration {
+	if minimum <= 0 {
+		minimum = 15 * time.Second
+	}
 	if width < 100 {
 		width = 100
 	}
 	raw := time.Duration(float64(span) / (width / 2))
 	for _, s := range niceSteps {
-		if s >= raw {
+		if s >= raw && s >= minimum {
 			return s
 		}
 	}
@@ -307,10 +390,7 @@ func (s *Server) evalChart(ctx context.Context, v Viewer, id string, spec *v1alp
 	if err != nil {
 		return errorFrame(id, title, frame.ErrUpstream, "Discovery failed: "+err.Error(), p.Now)
 	}
-	step := StepFor(p.Range, p.Width)
-	if min := 15 * time.Second; step < min {
-		step = min
-	}
+	step := StepForMinimum(p.Range, p.Width, src.MinStep)
 	plan, err := compile.Compile(&compile.Request{
 		Spec: spec, Catalog: cat, Vars: p.Vars, Scope: v.Scope, Step: step,
 		Labels: func(job, metric string) map[string]bool {
@@ -560,7 +640,7 @@ func (s *Server) variableValues(ctx context.Context, v Viewer, e *Expanded, vari
 	if len(variable.Values) > 0 {
 		return variable.Values, nil
 	}
-	ref, err := s.promRef(nil, e.Dashboard.Spec.PrometheusRef)
+	ref, err := s.promRef(nil, v1alpha1.SourceReference(e.Dashboard.Spec.PrometheusRef, e.Dashboard.Spec.DataSourceRef))
 	if err != nil {
 		return nil, err
 	}

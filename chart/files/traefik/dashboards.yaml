@@ -1,0 +1,270 @@
+# Optional Traefik dashboard; all panel definitions are inline.
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: traefik
+spec:
+  title: Traefik
+  description: Ingress traffic, response codes, HTTP latency, backend services, TLS versions and proxy health.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  variables:
+    - label: pod
+      title: Traefik pod
+      context: pod
+      source:
+        name: traefik_open_connections
+    - label: entrypoint
+      title: Entrypoint
+      source:
+        name: traefik_entrypoint_requests_total
+    - label: service
+      title: Backend service
+      source:
+        name: traefik_service_requests_total
+  layout:
+    stack:
+      - heading: Entrypoint traffic
+      - row:
+          children:
+            - id: entrypoint-requests
+              chart:
+                title: Requests by entrypoint
+                metric:
+                  name: traefik_entrypoint_requests_total
+                aggregate:
+                  op: sum
+                  by:
+                    - entrypoint
+                stack: true
+                unit: requests
+            - id: entrypoint-status
+              chart:
+                title: HTTP response codes
+                metric:
+                  name: traefik_entrypoint_requests_total
+                aggregate:
+                  op: sum
+                  by:
+                    - code
+                stack: true
+                unit: requests
+                description: Exact response codes across selected entrypoints. Code 0 is retained as reported by Traefik; it is not an HTTP success code.
+      - row:
+          children:
+            - id: entrypoint-bandwidth
+              chart:
+                title: Request and response bandwidth
+                description: Requests received above zero; responses sent below zero. Values are bytes per second.
+                unit: bytes
+                aggregate:
+                  op: sum
+                  by:
+                    - entrypoint
+                series:
+                  - name: traefik_entrypoint_requests_bytes_total
+                    role: receive
+                  - name: traefik_entrypoint_responses_bytes_total
+                    role: transmit
+            - id: connections
+              chart:
+                title: Open connections
+                metric:
+                  name: traefik_open_connections
+                aggregate:
+                  op: sum
+                  by:
+                    - entrypoint
+                    - protocol
+                stack: true
+                unit: connections
+      - heading: HTTP latency
+      - row:
+          children:
+            - id: entrypoint-p95
+              chart:
+                title: Entrypoint p95 latency
+                metric:
+                  name: traefik_entrypoint_request_duration_seconds
+                aggregate:
+                  op: sum
+                  by:
+                    - entrypoint
+                view: quantile
+                quantile: 0.95
+                unit: seconds
+                match:
+                  protocol: http
+                description: 95th percentile of HTTP request duration, pooled across Traefik replicas before calculating the quantile. Long-lived WebSocket requests are excluded.
+            - id: entrypoint-latency
+              chart:
+                title: HTTP latency distribution
+                metric:
+                  name: traefik_entrypoint_request_duration_seconds
+                aggregate:
+                  op: sum
+                  by: []
+                unit: seconds
+                match:
+                  protocol: http
+                description: Pooled HTTP request-duration histogram for selected entrypoints.
+      - heading: Backend services
+      - row:
+          children:
+            - id: service-requests
+              chart:
+                title: Busiest services
+                metric:
+                  name: traefik_service_requests_total
+                aggregate:
+                  op: sum
+                  by:
+                    - service
+                stack: true
+                top:
+                  count: 8
+                  others: true
+                unit: requests
+                legend:
+                  - service
+                details:
+                  splitBy:
+                    - service
+                colorBy:
+                  - service
+            - id: service-errors
+              chart:
+                title: Service HTTP 5xx responses
+                metric:
+                  name: traefik_service_requests_total
+                aggregate:
+                  op: sum
+                  by:
+                    - service
+                    - code
+                match:
+                  code:
+                    re: 5..
+                top:
+                  count: 8
+                unit: requests
+                description: Server-error responses per second. No series means no matching 5xx counter has been exposed; it does not mean the scrape failed.
+                legend:
+                  - service
+                  - code
+                details:
+                  splitBy:
+                    - service
+                colorBy:
+                  - service
+      - row:
+          children:
+            - id: service-p95
+              chart:
+                title: Slowest services — HTTP p95
+                metric:
+                  name: traefik_service_request_duration_seconds
+                aggregate:
+                  op: sum
+                  by:
+                    - service
+                view: quantile
+                quantile: 0.95
+                unit: seconds
+                match:
+                  protocol: http
+                top:
+                  count: 8
+                legend:
+                  - service
+                details:
+                  splitBy:
+                    - service
+                colorBy:
+                  - service
+            - id: service-responses
+              chart:
+                title: Service response bandwidth
+                metric:
+                  name: traefik_service_responses_bytes_total
+                aggregate:
+                  op: sum
+                  by:
+                    - service
+                unit: bytes
+                stack: true
+                top:
+                  count: 8
+                  others: true
+                legend:
+                  - service
+                details:
+                  splitBy:
+                    - service
+                colorBy:
+                  - service
+      - heading: HTTP latency by backend service
+      - id: service-latency-histograms
+        repeat:
+          by: service
+          columns: 2
+          source:
+            name: traefik_service_request_duration_seconds
+          stack:
+            - id: service-latency
+              height: 280
+              chart:
+                title: HTTP latency distribution
+                description: HTTP request-duration distribution for this backend service, pooled across Traefik replicas, methods and response codes. WebSocket requests are excluded.
+                metric:
+                  name: traefik_service_request_duration_seconds
+                match:
+                  protocol: http
+                aggregate:
+                  op: sum
+                  by:
+                    - service
+                unit: seconds
+                legend:
+                  - service
+      - heading: TLS and Traefik health
+      - row:
+          children:
+            - id: tls-versions
+              chart:
+                title: TLS request versions
+                metric:
+                  name: traefik_entrypoint_requests_tls_total
+                aggregate:
+                  op: sum
+                  by:
+                    - tls_version
+                stack: true
+                unit: requests
+            - id: reloads
+              chart:
+                title: Configuration reload rate
+                metric:
+                  name: traefik_config_reloads_total
+                aggregate:
+                  op: sum
+                  by:
+                    - pod
+                unit: reloads
+                description: Configuration reload events per second per Traefik pod; not a reload success/failure flag.
+      - id: scrape-health
+        chart:
+          title: Traefik scrape health
+          metric:
+            name: up
+          aggregate:
+            op: sum
+            by:
+              - pod
+          description: Prometheus scrape health for each Traefik pod.
+          min: 0
+          max: 1

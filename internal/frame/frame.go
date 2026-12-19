@@ -180,7 +180,16 @@ type NoData struct {
 	Message       string `json:"message,omitempty"`
 }
 
+// Recording identifies finite source bounds independently of the selected viewport.
+type Recording struct {
+	Dataset string `json:"dataset"`
+	Start   int64  `json:"start"`
+	End     int64  `json:"end"`
+}
+
 type Frame struct {
+	Recording             *Recording           `json:"recording,omitempty"`
+	Geo                   *Geo                 `json:"geo,omitempty"`
 	TimeAxis              string               `json:"timeAxis,omitempty"`
 	NoData                *NoData              `json:"noData,omitempty"`
 	Details               *presentation.Detail `json:"details,omitempty"`

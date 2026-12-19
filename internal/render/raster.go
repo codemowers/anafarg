@@ -198,6 +198,7 @@ func (r *Raster) Circle(cx, cy, rad float64, fill string) {
 }
 
 func (r *Raster) Text(x, y float64, s string, size float64, fill string, anchor Anchor, weight Weight) {
+	s, weight = textPresentation(s, weight)
 	if s == "" {
 		return
 	}

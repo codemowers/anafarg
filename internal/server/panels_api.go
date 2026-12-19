@@ -14,15 +14,16 @@ import (
 )
 
 type panelResponse struct {
-	Groups      []panelResponse `json:"groups,omitempty"`
-	MoreGroups  int             `json:"moreGroups,omitempty"`
-	Details     *panelDetails   `json:"details,omitempty"`
-	QueryTokens [][]queryToken  `json:"queryTokens,omitempty"`
-	Queries     []string        `json:"queries,omitempty"`
-	ID          string          `json:"id"`
-	SVG         string          `json:"svg"`
-	Geometry    render.Geometry `json:"geometry"`
-	Frame       *frame.Frame    `json:"frame"`
+	LabelSyntax map[string]string `json:"labelSyntax,omitempty"`
+	Groups      []panelResponse   `json:"groups,omitempty"`
+	MoreGroups  int               `json:"moreGroups,omitempty"`
+	Details     *panelDetails     `json:"details,omitempty"`
+	QueryTokens [][]queryToken    `json:"queryTokens,omitempty"`
+	Queries     []string          `json:"queries,omitempty"`
+	ID          string            `json:"id"`
+	SVG         string            `json:"svg"`
+	Geometry    render.Geometry   `json:"geometry"`
+	Frame       *frame.Frame      `json:"frame"`
 }
 
 func (s *Server) evalPanel(r *http.Request, a *access, id string, width float64) (*frame.Frame, *Expanded, evalParams, error) {
@@ -65,6 +66,9 @@ func (s *Server) panel(w http.ResponseWriter, r *http.Request, a *access) {
 		}
 		style := panel.Style{ColorBy: a.d.Spec.ColorBy, Colors: a.d.Spec.Colors}
 		response = s.chartDetailResult(r, a.viewer, pn.Spec, pn.Ref, style, bound, fr, width, height, "p"+sanitizeID(fr.ID))
+	}
+	if pn := expanded.Panels[r.PathValue("id")]; pn != nil && pn.Spec != nil {
+		response.LabelSyntax = pn.Spec.LabelSyntax
 	}
 	writeJSON(w, http.StatusOK, response, a.cache())
 }
@@ -141,7 +145,7 @@ func (s *Server) chart(w http.ResponseWriter, r *http.Request) {
 	if spec.Title == "" {
 		spec.Title = name
 	}
-	ref, err := s.promRef(spec.PrometheusRef, nil)
+	ref, err := s.promRef(v1alpha1.SourceReference(spec.PrometheusRef, spec.DataSourceRef), nil)
 	var fr *frame.Frame
 	if err != nil {
 		fr = errorFrame(name, spec.Title, frame.ErrConfig, err.Error(), p.Now)
@@ -152,5 +156,7 @@ func (s *Server) chart(w http.ResponseWriter, r *http.Request) {
 		s.writeFrame(w, r, fr, file, width, height, "private, no-store")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.chartDetailResult(r, v, &spec, ref, panel.Style{}, p, fr, width, height, "c"+sanitizeID(name)), "private, no-store")
+	response := s.chartDetailResult(r, v, &spec, ref, panel.Style{}, p, fr, width, height, "c"+sanitizeID(name))
+	response.LabelSyntax = spec.LabelSyntax
+	writeJSON(w, http.StatusOK, response, "private, no-store")
 }

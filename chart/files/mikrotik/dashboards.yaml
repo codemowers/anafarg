@@ -1,0 +1,129 @@
+# Copyright 2026 Codemowers OÜ
+# SPDX-License-Identifier: Apache-2.0
+apiVersion: anafarg.codemowers.io/v1alpha1
+kind: ClusterDashboard
+metadata:
+  name: mikrotik-switch
+spec:
+  title: MikroTik switch
+  description: Learned switch ports, link speeds, bidirectional traffic, packet types, errors and packet-size distributions.
+  prometheusRef:
+    namespace: monitoring
+    name: prometheus
+  time:
+    range: 6h
+    updateInterval: 30s
+  colorBy:
+    - interface
+  variables:
+    - label: cluster
+      context: cluster
+    - label: region
+      context: region
+    - label: instance
+      title: Switch
+      required: true
+      source:
+        name: mikrotik_system_version_info
+  layout:
+    stack:
+      - id: ports
+        chart:
+          title: Switch ports
+          metric:
+            name: mikrotik_bridge_host_info
+          match:
+            vid:
+              ne: ''
+          where:
+            info: mikrotik_neighbor_host_info
+            keys:
+              - instance
+              - mac
+          enrich:
+            info: mikrotik_neighbor_host_info
+            keys:
+              - instance
+              - mac
+            labels:
+              - address
+          render: table
+          columns:
+            - label: interface
+              title: Port
+            - label: mac
+              title: MAC
+            - label: address
+              title: Address
+            - label: vendor
+              title: Vendor
+            - label: vid
+              title: VLAN
+      - id: interfaces
+        repeat:
+          by: interface
+          columns: 2
+          source:
+            name: mikrotik_interface_link_rate_bps
+          stack:
+            - id: link-speed
+              chart:
+                title: Link speed
+                metric:
+                  name: mikrotik_interface_link_rate_bps
+                unit: bits/s
+                view: latest
+                render: table
+                columns:
+                  - label: interface
+                    title: Port
+                  - label: value
+                    title: Bitrate
+            - id: traffic
+              chart:
+                title: Traffic
+                series:
+                  - name: mikrotik_interface_received_bytes_total
+                    role: receive
+                    legend: Receive
+                  - name: mikrotik_interface_transmitted_bytes_total
+                    role: transmit
+                    legend: Transmit
+                unit: bytes
+            - id: traffic-types
+              chart:
+                title: Packets by type
+                combine:
+                  op: sum
+                  of:
+                    - name: mikrotik_interface_received_packets_by_type_total
+                    - name: mikrotik_interface_transmitted_packets_by_type_total
+                aggregate:
+                  op: sum
+                  by:
+                    - type
+                stack: true
+                legend:
+                  - type
+            - id: errors
+              chart:
+                title: Packet errors
+                series:
+                  - name: mikrotik_interface_receive_errors_by_reason_total
+                    legend: Receive by reason
+                  - name: mikrotik_interface_transmit_errors_by_reason_total
+                    legend: Transmit by reason
+                  - name: mikrotik_interface_receive_errors_total
+                    legend: Receive total
+                  - name: mikrotik_interface_transmit_errors_total
+                    legend: Transmit total
+                hideZero: true
+                legend:
+                  - reason
+            - id: packet-size
+              chart:
+                title: Packet size
+                metric:
+                  name: mikrotik_interface_packet_size_bytes
+                unit: bytes
+                render: heatmap

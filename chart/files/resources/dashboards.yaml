@@ -31,43 +31,534 @@ spec:
     stack:
       - row:
           children:
-            - chartRef: cluster-cpu
-            - chartRef: cluster-memory
-            - chartRef: cluster-root-filesystem
+            - id: cluster-cpu
+              chart:
+                referenceView: adaptive
+                title: CPU
+                description: Non-idle CPU time against Pod requests and node capacity.
+                unit: cores
+                aggregate:
+                  op: sum
+                series:
+                  - name: node_cpu_seconds_total
+                    match:
+                      mode:
+                        ne: idle
+                    where:
+                      info: kube_node_info
+                      keys:
+                        - node
+                    role: usage
+                  - name: kube_pod_container_resource_requests
+                    match:
+                      resource: cpu
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: request
+                  - name: kube_pod_container_resource_limits
+                    match:
+                      resource: cpu
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: limit
+                  - name: kube_node_status_capacity
+                    match:
+                      resource: cpu
+                    role: capacity
+            - id: cluster-memory
+              chart:
+                referenceView: adaptive
+                title: Memory
+                description: Non-cache used memory plus page cache, buffers and reclaimable slab, against requests and physical capacity.
+                unit: bytes
+                aggregate:
+                  op: sum
+                stack: true
+                series:
+                  - combine:
+                      op: difference
+                      of:
+                        - name: node_memory_MemTotal_bytes
+                        - name: node_memory_MemFree_bytes
+                        - name: node_memory_Cached_bytes
+                        - name: node_memory_Buffers_bytes
+                        - name: node_memory_SReclaimable_bytes
+                    where:
+                      info: kube_node_info
+                      keys:
+                        - node
+                    role: usage
+                  - combine:
+                      op: sum
+                      of:
+                        - name: node_memory_Cached_bytes
+                        - name: node_memory_Buffers_bytes
+                        - name: node_memory_SReclaimable_bytes
+                    where:
+                      info: kube_node_info
+                      keys:
+                        - node
+                    role: cache
+                  - name: kube_pod_container_resource_requests
+                    match:
+                      resource: memory
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: request
+                  - name: kube_pod_container_resource_limits
+                    match:
+                      resource: memory
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: limit
+                  - name: kube_node_status_capacity
+                    match:
+                      resource: memory
+                    role: capacity
+            - id: cluster-root-filesystem
+              chart:
+                title: Root filesystem
+                description: Used and total size of each node's / filesystem.
+                unit: bytes
+                match:
+                  mountpoint: /
+                where:
+                  info: kube_node_info
+                  keys:
+                    - node
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                render: gauge
+                columns:
+                  - label: node
+                    title: Node
+                colorScale:
+                  - value: 0.8
+                    color: '#2fb990'
+                  - value: 0.9
+                    color: '#e8c33d'
+                  - value: 0.95
+                    color: '#e5484d'
+                meters:
+                  - title: Space
+                    free:
+                      name: node_filesystem_free_bytes
+                    capacity:
+                      name: node_filesystem_size_bytes
       - heading: Nodes
       - row:
           children:
-            - chartRef: node-cpu
-            - chartRef: node-memory
+            - id: node-cpu
+              chart:
+                referenceView: adaptive
+                title: CPU by node
+                unit: cores
+                where:
+                  info: kube_node_info
+                  keys:
+                    - node
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                stack: true
+                colorBy:
+                  - node
+                series:
+                  - name: node_cpu_seconds_total
+                    match:
+                      mode:
+                        ne: idle
+                    role: usage
+                  - name: kube_node_status_capacity
+                    match:
+                      resource: cpu
+                    role: capacity
+            - id: node-memory
+              chart:
+                referenceView: adaptive
+                title: Memory by node
+                description: Sum of container working sets by node, without a separate cache layer; gray reference shows physical capacity.
+                unit: bytes
+                where:
+                  info: kube_node_info
+                  keys:
+                    - node
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                stack: true
+                colorBy:
+                  - node
+                series:
+                  - name: container_memory_working_set_bytes
+                    legend: working set
+                    match:
+                      container:
+                        notIn:
+                          - ''
+                          - POD
+                    role: usage
+                  - name: node_memory_MemTotal_bytes
+                    aggregate:
+                      op: max
+                      by:
+                        - node
+                    role: capacity
       - row:
           children:
-            - chartRef: node-network
+            - id: node-network
+              chart:
+                title: Network by node
+                description: Receive and transmit throughput, excluding loopback and virtual interfaces.
+                match:
+                  device:
+                    nre: lo|veth.*|lxc.*|cali.*|cilium.*|flannel.*|docker.*|br-.*|virbr.*|tun.*|tap.*
+                where:
+                  info: kube_node_info
+                  keys:
+                    - node
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                colorBy:
+                  - node
+                stack: true
+                snapshot:
+                  by:
+                    - node
+                series:
+                  - name: node_network_receive_bytes_total
+                    role: receive
+                  - name: node_network_transmit_bytes_total
+                    role: transmit
               height: 440
-      - chartRef: node-uptime
+      - id: node-uptime
+        chart:
+          title: Node uptime
+          metric:
+            name: node_boot_time_seconds
+          legend:
+            - node
         height: 260
       - heading: Disks
       - row:
           children:
-            - chartRef: node-disk-ssd
+            - id: node-disk-ssd
+              chart:
+                title: Solid-state disk throughput
+                description: NVMe, SSD and eMMC whole disks by node; reads above, writes below.
+                match:
+                  device:
+                    re: sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+
+                where:
+                  info: node_disk_info
+                  keys:
+                    - node
+                    - device
+                  match:
+                    rotational:
+                      eq: '0'
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                    - device
+                    - controller
+                enrich:
+                  info: node_nvme_info
+                  keys:
+                    - node
+                    - controller
+                  labels:
+                    - model
+                    - serial
+                legend:
+                  - model
+                  - serial
+                colorBy:
+                  - node
+                  - device
+                top:
+                  count: 100
+                stack: true
+                snapshot:
+                  by:
+                    - node
+                series:
+                  - name: node_disk_read_bytes_total
+                    role: read
+                  - name: node_disk_written_bytes_total
+                    role: write
               height: 440
-            - chartRef: node-disk-ssd-iops
+            - id: node-disk-ssd-iops
+              chart:
+                title: Solid-state disk IOPS
+                description: Completed read and write operations on NVMe, SSD and eMMC whole disks by node.
+                match:
+                  device:
+                    re: sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+
+                where:
+                  info: node_disk_info
+                  keys:
+                    - node
+                    - device
+                  match:
+                    rotational:
+                      eq: '0'
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                    - device
+                    - controller
+                enrich:
+                  info: node_nvme_info
+                  keys:
+                    - node
+                    - controller
+                  labels:
+                    - model
+                    - serial
+                legend:
+                  - model
+                  - serial
+                colorBy:
+                  - node
+                  - device
+                top:
+                  count: 100
+                unit: ops
+                stack: true
+                snapshot:
+                  by:
+                    - node
+                series:
+                  - name: node_disk_reads_completed_total
+                    role: read
+                  - name: node_disk_writes_completed_total
+                    role: write
               height: 440
       - row:
           children:
-            - chartRef: node-disk-hdd
+            - id: node-disk-hdd
+              chart:
+                title: Spinning disk throughput
+                description: Rotational whole disks by node; reads above, writes below.
+                match:
+                  device:
+                    re: sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+
+                where:
+                  info: node_disk_info
+                  keys:
+                    - node
+                    - device
+                  match:
+                    rotational:
+                      eq: '1'
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                    - device
+                enrich:
+                  info: smartmon_device_info
+                  keys:
+                    - node
+                    - device
+                  labels:
+                    - device_model
+                    - serial_number
+                legend:
+                  - device_model
+                  - serial_number
+                colorBy:
+                  - node
+                  - device
+                top:
+                  count: 100
+                stack: true
+                snapshot:
+                  by:
+                    - node
+                series:
+                  - name: node_disk_read_bytes_total
+                    role: read
+                  - name: node_disk_written_bytes_total
+                    role: write
               height: 440
-            - chartRef: node-disk-hdd-iops
+            - id: node-disk-hdd-iops
+              chart:
+                title: Spinning disk IOPS
+                description: Completed read and write operations on rotational whole disks by node.
+                match:
+                  device:
+                    re: sd[a-z]+|vd[a-z]+|xvd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+|hd[a-z]+
+                where:
+                  info: node_disk_info
+                  keys:
+                    - node
+                    - device
+                  match:
+                    rotational:
+                      eq: '1'
+                aggregate:
+                  op: sum
+                  by:
+                    - node
+                    - device
+                enrich:
+                  info: smartmon_device_info
+                  keys:
+                    - node
+                    - device
+                  labels:
+                    - device_model
+                    - serial_number
+                legend:
+                  - device_model
+                  - serial_number
+                colorBy:
+                  - node
+                  - device
+                top:
+                  count: 100
+                unit: ops
+                stack: true
+                snapshot:
+                  by:
+                    - node
+                series:
+                  - name: node_disk_reads_completed_total
+                    role: read
+                  - name: node_disk_writes_completed_total
+                    role: write
               height: 440
       - row:
           children:
-            - chartRef: node-ready
+            - id: node-ready
+              chart:
+                title: Node readiness
+                metric:
+                  name: kube_node_status_condition
+                  type: state
+                match:
+                  condition: Ready
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                legend:
+                  - node
               height: 220
-            - chartRef: node-filesystems
+            - id: node-filesystems
+              chart:
+                title: Node filesystems
+                description: Space and inode use of each node's real filesystems, fullest first.
+                match:
+                  fstype:
+                    nre: tmpfs|overlay|squashfs|nsfs|ramfs|fuse.*|devtmpfs
+                where:
+                  info: kube_node_info
+                  keys:
+                    - node
+                aggregate:
+                  op: max
+                  by:
+                    - node
+                    - mountpoint
+                columns:
+                  - label: node
+                    title: Node
+                  - label: mountpoint
+                    title: Mount
+                colorScale:
+                  - value: 0.8
+                    color: '#2fb990'
+                  - value: 0.9
+                    color: '#e8c33d'
+                  - value: 0.95
+                    color: '#e5484d'
+                meters:
+                  - title: Space
+                    free:
+                      name: node_filesystem_avail_bytes
+                    capacity:
+                      name: node_filesystem_size_bytes
+                  - title: Inodes
+                    free:
+                      name: node_filesystem_files_free
+                    capacity:
+                      name: node_filesystem_files
               height: 220
-      - chartRef: fullest-volumes
-        height: 320
-      - heading: Object storage
-      - chartRef: minio-bucket-usage
+      - id: fullest-volumes
+        chart:
+          title: Volumes
+          description: PersistentVolumeClaims fullest first, by the larger of space and inode use.
+          aggregate:
+            op: max
+            by:
+              - namespace
+              - persistentvolumeclaim
+          columns:
+            - label: namespace
+              title: Namespace
+            - label: persistentvolumeclaim
+              title: Volume
+          colorScale:
+            - value: 0.8
+              color: '#2fb990'
+            - value: 0.9
+              color: '#e8c33d'
+            - value: 0.95
+              color: '#e5484d'
+          meters:
+            - title: Space
+              used:
+                name: kubelet_volume_stats_used_bytes
+              capacity:
+                name: kubelet_volume_stats_capacity_bytes
+            - title: Inodes
+              used:
+                name: kubelet_volume_stats_inodes_used
+              capacity:
+                name: kubelet_volume_stats_inodes
         height: 320
 ---
 apiVersion: anafarg.codemowers.io/v1alpha1
@@ -110,23 +601,316 @@ spec:
     stack:
       - row:
           children:
-            - chartRef: namespace-cpu
-            - chartRef: namespace-memory
-            - chartRef: namespace-storage
+            - id: namespace-cpu
+              chart:
+                referenceView: adaptive
+                title: CPU
+                description: Container CPU usage against requests, limits and ResourceQuota.
+                unit: cores
+                aggregate:
+                  op: sum
+                series:
+                  - name: container_cpu_usage_seconds_total
+                    match:
+                      container:
+                        notIn:
+                          - ''
+                          - POD
+                    role: usage
+                  - name: kube_pod_container_resource_requests
+                    match:
+                      resource: cpu
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: request
+                  - name: kube_pod_container_resource_limits
+                    match:
+                      resource: cpu
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: limit
+                  - name: kube_resourcequota
+                    optional: true
+                    legend: quota
+                    match:
+                      type: hard
+                      resource:
+                        in:
+                          - requests.cpu
+                          - cpu
+                    role: limit
+            - id: namespace-memory
+              chart:
+                referenceView: adaptive
+                title: Memory
+                description: Container working set against requests, limits and ResourceQuota.
+                unit: bytes
+                aggregate:
+                  op: sum
+                series:
+                  - name: container_memory_working_set_bytes
+                    legend: working set
+                    match:
+                      container:
+                        notIn:
+                          - ''
+                          - POD
+                    role: usage
+                  - name: kube_pod_container_resource_requests
+                    match:
+                      resource: memory
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: request
+                  - name: kube_pod_container_resource_limits
+                    match:
+                      resource: memory
+                    where:
+                      info: kube_pod_status_phase
+                      keys:
+                        - namespace
+                        - pod
+                      match:
+                        phase:
+                          in:
+                            - Pending
+                            - Running
+                    role: limit
+                  - name: kube_resourcequota
+                    optional: true
+                    legend: quota
+                    match:
+                      type: hard
+                      resource:
+                        in:
+                          - requests.memory
+                          - memory
+                    role: limit
+            - id: namespace-storage
+              chart:
+                title: Persistent volumes
+                description: Bytes used in mounted claims against requested capacity and ResourceQuota.
+                unit: bytes
+                series:
+                  - name: kubelet_volume_stats_used_bytes
+                    aggregate:
+                      op: max
+                      by:
+                        - namespace
+                        - persistentvolumeclaim
+                    role: usage
+                  - name: kube_persistentvolumeclaim_resource_requests_storage_bytes
+                    legend: requested
+                    aggregate:
+                      op: max
+                      by:
+                        - namespace
+                        - persistentvolumeclaim
+                    role: request
+                then:
+                  op: sum
       - heading: Pods
       - row:
           children:
-            - chartRef: pod-cpu
-            - chartRef: pod-memory
+            - id: pod-cpu
+              chart:
+                title: CPU by Pod
+                metric:
+                  name: container_cpu_usage_seconds_total
+                  type: rate
+                unit: cores
+                match:
+                  container:
+                    notIn:
+                      - ''
+                      - POD
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - pod
+                top:
+                  minShare: 0.05
+                  at: end
+                  others: true
+                stack: true
+                colorBy:
+                  - pod
+            - id: pod-memory
+              chart:
+                title: Memory by Pod
+                metric:
+                  name: container_memory_working_set_bytes
+                  type: line
+                match:
+                  container:
+                    notIn:
+                      - ''
+                      - POD
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - pod
+                top:
+                  minShare: 0.05
+                  at: end
+                  others: true
+                stack: true
+                colorBy:
+                  - pod
       - row:
           children:
-            - chartRef: pod-network
-            - chartRef: pod-cpu-throttling
+            - id: pod-network
+              chart:
+                title: Network by Pod
+                description: Pod network namespace throughput, deduplicated by interface.
+                match:
+                  interface:
+                    ne: lo
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - pod
+                    - interface
+                then:
+                  op: sum
+                  by:
+                    - namespace
+                    - pod
+                top:
+                  count: 10
+                  at: end
+                colorBy:
+                  - pod
+                stack: true
+                series:
+                  - name: container_network_receive_bytes_total
+                    role: receive
+                  - name: container_network_transmit_bytes_total
+                    role: transmit
+            - id: pod-cpu-throttling
+              chart:
+                title: CPU throttling
+                description: Throttled share per container, stacked; totals may exceed 100%.
+                match:
+                  container:
+                    notIn:
+                      - ''
+                      - POD
+                combine:
+                  op: ratio
+                  of:
+                    - name: container_cpu_cfs_throttled_periods_total
+                    - name: container_cpu_cfs_periods_total
+                aggregate:
+                  op: sum
+                  by:
+                    - namespace
+                    - pod
+                    - container
+                top:
+                  count: 10
+                  at: end
+                hideZero: true
+                stack: true
+                colorBy:
+                  - pod
       - row:
           children:
-            - chartRef: pod-phase
+            - id: pod-phase
+              chart:
+                title: Pod phase
+                metric:
+                  name: kube_pod_status_phase
+                  type: state
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - pod
+                stateOrder:
+                  - Failed
+                  - Pending
+                  - Running
+                  - Succeeded
+                legend:
+                  - pod
               height: 240
-            - chartRef: pod-restarts
+            - id: pod-restarts
+              chart:
+                title: Container restarts
+                metric:
+                  name: kube_pod_container_status_restarts_total
+                  type: rate
+                view: cumulative
+                aggregate:
+                  op: max
+                  by:
+                    - namespace
+                    - pod
+                    - container
+                top:
+                  count: 10
+                  at: end
+                colorBy:
+                  - pod
               height: 240
-      - chartRef: fullest-volumes
+      - id: fullest-volumes
+        chart:
+          title: Volumes
+          description: PersistentVolumeClaims fullest first, by the larger of space and inode use.
+          aggregate:
+            op: max
+            by:
+              - namespace
+              - persistentvolumeclaim
+          columns:
+            - label: namespace
+              title: Namespace
+            - label: persistentvolumeclaim
+              title: Volume
+          colorScale:
+            - value: 0.8
+              color: '#2fb990'
+            - value: 0.9
+              color: '#e8c33d'
+            - value: 0.95
+              color: '#e5484d'
+          meters:
+            - title: Space
+              used:
+                name: kubelet_volume_stats_used_bytes
+              capacity:
+                name: kubelet_volume_stats_capacity_bytes
+            - title: Inodes
+              used:
+                name: kubelet_volume_stats_inodes_used
+              capacity:
+                name: kubelet_volume_stats_inodes
         height: 260

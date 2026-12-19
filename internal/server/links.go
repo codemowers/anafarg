@@ -211,7 +211,7 @@ func (s *Server) linkView(ctx context.Context, l *Link) (*access, *linkError) {
 
 // namespaceLabel is the namespace label of a dashboard's Prometheus.
 func (s *Server) namespaceLabel(ctx context.Context, d *v1alpha1.ClusterDashboard) string {
-	if ref, err := s.promRef(nil, d.Spec.PrometheusRef); err == nil {
+	if ref, err := s.promRef(nil, v1alpha1.SourceReference(d.Spec.PrometheusRef, d.Spec.DataSourceRef)); err == nil {
 		if src, err := s.Registry.Source(ctx, ref); err == nil {
 			if cat, err := src.Catalog(ctx); err == nil && cat.NamespaceLabel != "" {
 				return cat.NamespaceLabel

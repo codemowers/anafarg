@@ -371,6 +371,38 @@ func (c *compiler) base(job, name string, match map[string]v1alpha1.Matcher, vie
 	if err != nil {
 		return "", nil, "", err
 	}
+	// Compile each committed selector tuple independently, then union before
+	// chart-level aggregation. This also keeps rate ranges and joins valid.
+	if len(f.ArchiveSelectors) > 0 {
+		var expressions []string
+		kind := f.Kind
+		for _, selector := range f.ArchiveSelectors {
+			family := *f
+			family.ArchiveSelectors = nil
+			family.FixedLabels = maps.Clone(f.FixedLabels)
+			if family.FixedLabels == nil {
+				family.FixedLabels = map[string]string{}
+			}
+			for k, v := range selector {
+				family.FixedLabels[k] = v
+			}
+			cat := *c.req.Catalog
+			cat.Families = maps.Clone(cat.Families)
+			cat.Families[job] = maps.Clone(cat.Families[job])
+			cat.Families[job][name] = &family
+			req := *c.req
+			req.Catalog = &cat
+			child := *c
+			child.req = &req
+			expr, _, k, err := child.base(job, name, match, view, where)
+			if err != nil {
+				return "", nil, "", err
+			}
+			kind = k
+			expressions = append(expressions, "("+expr+")")
+		}
+		return "(" + strings.Join(expressions, " or ") + ")", f, kind, nil
+	}
 	merged := map[string]v1alpha1.Matcher{}
 	for k, v := range c.req.Spec.Match {
 		merged[k] = v
@@ -870,6 +902,25 @@ func Selector(req *Request, job, name string) (string, error) {
 	if req.Spec != nil {
 		match = req.Spec.Match
 	}
+	if len(f.ArchiveSelectors) > 0 {
+		var expressions []string
+		for _, selector := range f.ArchiveSelectors {
+			fixed := maps.Clone(f.FixedLabels)
+			if fixed == nil {
+				fixed = map[string]string{}
+			}
+			for k, v := range selector {
+				fixed[k] = v
+			}
+			sel, err := c.selector(job, metric, fixed, match)
+			if err != nil {
+				return "", err
+			}
+			expressions = append(expressions, sel)
+		}
+		sel := strings.Join(expressions, " or ")
+		return sel, Check(sel, req.Catalog, req.Scope)
+	}
 	sel, err := c.selector(job, metric, f.FixedLabels, match)
 	if err != nil {
 		return "", err
@@ -884,6 +935,23 @@ func JobSelector(cat *catalog.Catalog, scope Scope, job string) (string, error) 
 	j, ok := cat.Jobs[job]
 	if !ok {
 		return "", errf("job %q is not discovered", job)
+	}
+	if cat.ArchiveDatasets != nil {
+		var expressions []string
+		for _, d := range cat.ArchiveDatasets {
+			fixed := maps.Clone(d.Labels)
+			fixed[cat.NamespaceLabel] = d.Namespace
+			sel, err := c.selector(job, "", fixed, nil)
+			if err != nil {
+				return "", err
+			}
+			expressions = append(expressions, sel)
+		}
+		if len(expressions) == 0 {
+			return "", errf("no readable recordings")
+		}
+		sel := strings.Join(expressions, " or ")
+		return sel, Check(sel, cat, scope)
 	}
 	parts := []string{"job=" + q(job)}
 	tenant, err := c.tenantMatcher(j)

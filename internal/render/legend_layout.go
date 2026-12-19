@@ -5,6 +5,8 @@ import (
 	"math"
 )
 
+const legendLabelWidth = 160.0
+
 type legendItem struct {
 	name, value, color string
 	dashed             bool
@@ -25,7 +27,7 @@ func legendRows(items []legendItem, width float64, maxRows int) ([][]int, int) {
 	var cur []int
 	used := 0.0
 	for i, it := range items {
-		iw := 16 + Measure(it.name, 11, Regular)
+		iw := 16 + math.Min(legendLabelWidth, Measure(it.name, 11, Regular))
 		if it.value != "" {
 			iw += 6 + Measure(it.value, 11, Medium)
 		}
@@ -61,6 +63,13 @@ func drawLegend(c Canvas, items []legendItem, rows [][]int, hidden int, x, y, w 
 			cx += 16
 			nameW := Measure(it.name, 11, Regular)
 			avail := x + w - cx
+			if hidden > 0 {
+				avail -= 64
+			}
+			if it.value != "" {
+				avail -= 6 + Measure(it.value, 11, Medium)
+			}
+			avail = math.Max(0, math.Min(legendLabelWidth, avail))
 			name := Ellipsize(it.name, 11, Regular, avail)
 			c.Text(cx, ly, name, 11, t.Muted, Start, Regular)
 			cx += math.Min(nameW, avail)

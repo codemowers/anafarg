@@ -109,6 +109,9 @@ func TestDetailBreakdownsBeforeAggregation(t *testing.T) {
 				t.Fatalf("missing source split: %+v", result)
 			}
 			for i, group := range result.Details.Groups {
+				if group.Labels["pod"] == "" || group.Title != "pod="+group.Labels["pod"] {
+					t.Fatalf("split label value lost: %+v", group)
+				}
 				if group.Frame == nil || group.Frame.Error != nil || !strings.HasPrefix(group.Title, "pod=") {
 					t.Fatalf("invalid child frame: %+v", group)
 				}

@@ -47,7 +47,7 @@ func (s *Server) sourceBreakdowns(ctx context.Context, v Viewer, spec *v1alpha1.
 	if err != nil {
 		return nil, nil, err
 	}
-	req := &compile.Request{Spec: primary, Catalog: cat, Scope: v.Scope, Vars: p.Vars, Step: StepFor(p.Range, p.Width), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, src, job, metric) }}
+	req := &compile.Request{Spec: primary, Catalog: cat, Scope: v.Scope, Vars: p.Vars, Step: StepForMinimum(p.Range, p.Width, src.MinStep), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, src, job, metric) }}
 	// An all-jobs source, such as ALERTS, discovers labels across every job
 	// that has the family.
 	refs := cat.FamilyRefs(family.Job, family.Name)
@@ -102,7 +102,7 @@ func (s *Server) sourceBreakdowns(ctx context.Context, v Viewer, spec *v1alpha1.
 		// Return one presence sample per label set instead of transferring the
 		// entire raw history just to populate controls. Keep the same query
 		// filters and time window, including information-metric predicates.
-		step := max(req.Step, 15*time.Second)
+		step := max(req.Step, src.MinStep)
 		expr = "group by (" + strings.Join(keys, ",") + ") (count_over_time((" + query.Expr + ")[" + fmt.Sprintf("%dms:%dms", p.Range.Milliseconds(), step.Milliseconds()) + "]))"
 		if err := compile.Check(expr, cat, v.Scope); err != nil {
 			return nil, nil, err
@@ -254,7 +254,7 @@ func (s *Server) chartDetailResult(r *http.Request, v Viewer, spec *v1alpha1.Cha
 			options := s.options(r)
 			options.HideHeader = true
 			svg, geometry := render.FrameSVG(fr, width, height, options, fmt.Sprintf("%sg%d", prefix, i))
-			result.Details.Groups[i] = panelGroup{ID: fr.ID, Title: fr.Title, SVG: string(svg), Geometry: geometry, Height: height, Frame: fr}
+			result.Details.Groups[i] = panelGroup{Labels: map[string]string{split: value}, ID: fr.ID, Title: fr.Title, SVG: string(svg), Geometry: geometry, Height: height, Frame: fr}
 			return nil
 		})
 	}

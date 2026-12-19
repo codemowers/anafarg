@@ -6,7 +6,7 @@ Installing, configuring and developing Anafarg. Architecture is in [DESIGN.md](.
 
 Prerequisites: the namespace, the Prometheus Operator and a `Prometheus` resource, an Ingress controller, a certificate issuer and CA trust. Authentication requires an OIDC provider; the default Passmower integration also requires its operator and OIDCClient CRD.
 
-The chart installs the CRDs, the Deployment, Service, ServiceAccount and Ingress, the ServiceAccount's RBAC, the `anafarg-viewer` ClusterRole bound to `system:authenticated`, and, when enabled, the Passmower OIDCClient, the bundled dashboards (`provision.dashboards`), and the `cluster-resources-wall` link (`provision.links`).
+The chart installs the CRDs, the Deployment, Service, ServiceAccount and Ingress, the ServiceAccount's RBAC, the `anafarg-viewer` ClusterRole bound to `system:authenticated`, and, when enabled, the Passmower OIDCClient, the bundled dashboards named in `provision.dashboards` (all of `chart/files/<name>/` by default), and the `cluster-resources-wall` link (`provision.links`).
 
 Tags `vX.Y.Z` publish the multi-arch image `ghcr.io/codemowers/anafarg` and the chart `oci://ghcr.io/codemowers/charts/anafarg` at version `X.Y.Z`, with the image pinned by digest. Helm does not upgrade resources in `crds/`, so apply them separately on installation and upgrades:
 

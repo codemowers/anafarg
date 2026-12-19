@@ -13,6 +13,7 @@ import (
 
 	"github.com/codemowers/anafarg/internal/api/v1alpha1"
 	"github.com/codemowers/anafarg/internal/auth"
+	"github.com/codemowers/anafarg/internal/authz"
 	"github.com/codemowers/anafarg/internal/catalog"
 	"github.com/codemowers/anafarg/internal/compile"
 	"github.com/codemowers/anafarg/internal/frame"
@@ -31,6 +32,9 @@ func (s *Server) jobReadable(ctx context.Context, id *auth.Identity, j *catalog.
 	if id.ReadAll {
 		return true
 	}
+	if j.SourceRef != nil {
+		return s.sourceReadable(ctx, id, *j.SourceRef)
+	}
 	if len(j.Monitors) == 0 {
 		return false // never attributed to a monitor
 	}
@@ -44,7 +48,8 @@ func (s *Server) jobReadable(ctx context.Context, id *auth.Identity, j *catalog.
 
 // listPrometheus lists Prometheus resources referenced by the configuration.
 func (s *Server) listPrometheus(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.identify(w, r); !ok {
+	id, ok := s.identify(w, r)
+	if !ok {
 		return
 	}
 	seen := map[string]v1alpha1.ObjectRef{}
@@ -52,8 +57,16 @@ func (s *Server) listPrometheus(w http.ResponseWriter, r *http.Request) {
 		seen[s.DefaultPrometheus.String()] = *s.DefaultPrometheus
 	}
 	for _, d := range s.Store.Dashboards() {
-		if ref := d.Spec.PrometheusRef; ref != nil {
+		if ref := v1alpha1.SourceReference(d.Spec.PrometheusRef, d.Spec.DataSourceRef); ref != nil {
 			seen[ref.String()] = *ref
+		}
+	}
+	if s.Registry.DataSources != nil {
+		for _, d := range s.Registry.DataSources.DataSources() {
+			ref := v1alpha1.ObjectRef{Kind: d.Kind, Namespace: d.Namespace, Name: d.Name}
+			if s.sourceReadable(r.Context(), id, ref) {
+				seen[ref.String()] = ref
+			}
 		}
 	}
 	out := []v1alpha1.ObjectRef{}
@@ -62,9 +75,9 @@ func (s *Server) listPrometheus(w http.ResponseWriter, r *http.Request) {
 	}
 	def := ""
 	if s.DefaultPrometheus != nil {
-		def = s.DefaultPrometheus.String()
+		def = s.DefaultPrometheus.SourcePath()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"prometheus": out, "default": def}, "private, no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"sources": out, "default": def}, "private, no-store")
 }
 
 type exploreTarget struct {
@@ -81,7 +94,11 @@ func (s *Server) exploreTarget(w http.ResponseWriter, r *http.Request) (*explore
 	if !ok {
 		return nil, false
 	}
-	t := &exploreTarget{id: id, ref: v1alpha1.ObjectRef{Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}}
+	t := &exploreTarget{id: id, ref: sourcePathRef(r)}
+	if t.ref.SourceKind() != "Prometheus" && !s.sourceReadable(r.Context(), id, t.ref) {
+		writeError(w, http.StatusForbidden, frame.ErrForbidden, "source unavailable")
+		return nil, false
+	}
 	var err error
 	if t.src, err = s.Registry.Source(r.Context(), t.ref); err != nil {
 		writeError(w, http.StatusNotFound, "notfound", err.Error())
@@ -102,6 +119,15 @@ func (s *Server) exploreTarget(w http.ResponseWriter, r *http.Request) (*explore
 		s.authorizeErr(w, err)
 		return nil, false
 	}
+	if t.src.IsArchive() {
+		p := evalParams{Dataset: r.URL.Query().Get("dataset"), Now: time.Now(), Range: time.Hour}
+		cat, _, err := archiveSelection(t.src, t.cat, t.viewer.Scope, p)
+		if err != nil {
+			writeError(w, http.StatusForbidden, frame.ErrForbidden, err.Error())
+			return nil, false
+		}
+		t.cat = cat
+	}
 	return t, true
 }
 
@@ -115,6 +141,10 @@ func (s *Server) exploreChart(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	name := q.Get("family")
 	spec := &v1alpha1.ChartSpec{Metric: &v1alpha1.FamilyRef{Job: t.job.Name, Name: name}, View: q.Get("view"), Render: q.Get("render")}
+	if spec.Render == "map" || spec.Render == "map3d" {
+		writeError(w, http.StatusBadRequest, frame.ErrConfig, "maps require a Chart CRD with explicit geo coordinate metrics; individual metrics cannot render as maps")
+		return
+	}
 	spec.TimeAxis = q.Get("time-axis")
 	if spec.Render == "duration" {
 		raw := q.Get("duration-values")
@@ -173,7 +203,12 @@ func (s *Server) exploreChart(w http.ResponseWriter, r *http.Request) {
 			fr.Title = title
 		}
 		var queries []string
-		if plan, err := compile.Compile(&compile.Request{Spec: spec, Catalog: t.cat, Vars: bound.Vars, Scope: t.viewer.Scope, Step: StepFor(bound.Range, width), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, t.src, job, metric) }}); err == nil {
+		if fr.Geo != nil {
+			for _, q := range fr.Queries {
+				queries = append(queries, q.Expr)
+			}
+		}
+		if plan, err := compile.Compile(&compile.Request{Spec: spec, Catalog: t.cat, Vars: bound.Vars, Scope: t.viewer.Scope, Step: StepForMinimum(bound.Range, width, t.src.MinStep), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, t.src, job, metric) }}); err == nil && fr.Geo == nil {
 			queries = planExprs(plan)
 		}
 		svg, geom := render.FrameSVG(fr, width, height, opts, id)
@@ -315,7 +350,7 @@ func (s *Server) exploreLabels(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		// Across a whole job only entity labels make useful filters.
-		if jobLevel && labelRank(n) == len(labelOrder) {
+		if jobLevel && labelRank(n) == len(labelOrder) && !t.src.IsArchive() {
 			continue
 		}
 		valueSelector := sel
@@ -332,7 +367,7 @@ func (s *Server) exploreLabels(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		values, err := t.src.Client.LabelValues(r.Context(), n, []string{valueSelector}, start, now)
-		if err != nil || len(values) < 2 && len(vars[n]) == 0 {
+		if err != nil || len(values) == 0 || len(values) < 2 && len(vars[n]) == 0 && !t.src.IsArchive() {
 			continue // a single value filters nothing
 		}
 		sortLabelValues(values)
@@ -345,7 +380,7 @@ func (s *Server) exploreLabels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"selector": sel, "labels": out}, "private, no-store")
 }
 
-var labelOrder = []string{"node", "instance", "namespace", "pod", "container", "device", "mountpoint", "interface", "mode", "cpu"}
+var labelOrder = []string{"source_directory", "node", "instance", "namespace", "pod", "container", "device", "mountpoint", "interface", "mode", "cpu"}
 
 func labelRank(l string) int {
 	for i, p := range labelOrder {
@@ -387,4 +422,26 @@ func (s *Server) oneToOne(ctx context.Context, t *exploreTarget, sel, a, b strin
 		ab[va], ba[vb] = vb, va
 	}
 	return true
+}
+
+func (s *Server) sourceReadable(ctx context.Context, id *auth.Identity, ref v1alpha1.ObjectRef) bool {
+	if id.ReadAll {
+		return true
+	}
+	resource := v1alpha1.ResourceDataSources
+	if ref.SourceKind() == v1alpha1.KindClusterDataSource {
+		resource = v1alpha1.ResourceClusterDataSources
+	}
+	allowed, err := s.Authz.Allowed(ctx, id, authz.Attributes{Group: v1alpha1.Group, Resource: resource, Namespace: ref.Namespace, Name: ref.Name, Verb: "get"})
+	return err == nil && allowed
+}
+func sourcePathRef(r *http.Request) v1alpha1.ObjectRef {
+	ref := v1alpha1.ObjectRef{Kind: r.PathValue("kind"), Namespace: r.PathValue("namespace"), Name: r.PathValue("name")}
+	if ref.Kind == v1alpha1.KindClusterDataSource {
+		ref.Namespace = ""
+	}
+	if ref.Kind == "Prometheus" {
+		ref.Kind = ""
+	}
+	return ref
 }

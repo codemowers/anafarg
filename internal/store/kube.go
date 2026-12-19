@@ -26,22 +26,25 @@ var (
 
 // KubeStore watches the Anafarg resources.
 type KubeStore struct {
-	dashboards   cache.SharedIndexInformer
-	charts       cache.SharedIndexInformer
-	clusterLinks cache.SharedIndexInformer
-	links        cache.SharedIndexInformer
-	dyn          dynamic.Interface
-	rev          atomic.Uint64
+	sources, clusterSources cache.SharedIndexInformer
+	dashboards              cache.SharedIndexInformer
+	charts                  cache.SharedIndexInformer
+	clusterLinks            cache.SharedIndexInformer
+	links                   cache.SharedIndexInformer
+	dyn                     dynamic.Interface
+	rev                     atomic.Uint64
 }
 
 func NewKubeStore(ctx context.Context, dyn dynamic.Interface) *KubeStore {
 	f := dynamicinformer.NewDynamicSharedInformerFactory(dyn, 10*time.Minute)
 	s := &KubeStore{
-		dashboards:   f.ForResource(dashboardGVR).Informer(),
-		charts:       f.ForResource(chartGVR).Informer(),
-		clusterLinks: f.ForResource(clusterLinkGVR).Informer(),
-		links:        f.ForResource(linkGVR).Informer(),
-		dyn:          dyn,
+		sources:        f.ForResource(schema.GroupVersionResource{Group: v1alpha1.Group, Version: v1alpha1.Version, Resource: v1alpha1.ResourceDataSources}).Informer(),
+		clusterSources: f.ForResource(schema.GroupVersionResource{Group: v1alpha1.Group, Version: v1alpha1.Version, Resource: v1alpha1.ResourceClusterDataSources}).Informer(),
+		dashboards:     f.ForResource(dashboardGVR).Informer(),
+		charts:         f.ForResource(chartGVR).Informer(),
+		clusterLinks:   f.ForResource(clusterLinkGVR).Informer(),
+		links:          f.ForResource(linkGVR).Informer(),
+		dyn:            dyn,
 	}
 	bump := cache.ResourceEventHandlerFuncs{
 		AddFunc:    func(any) { s.rev.Add(1) },
@@ -59,7 +62,7 @@ func NewKubeStore(ctx context.Context, dyn dynamic.Interface) *KubeStore {
 }
 
 func (s *KubeStore) informers() []cache.SharedIndexInformer {
-	return []cache.SharedIndexInformer{s.dashboards, s.charts, s.clusterLinks, s.links}
+	return []cache.SharedIndexInformer{s.sources, s.clusterSources, s.dashboards, s.charts, s.clusterLinks, s.links}
 }
 
 // WaitForSync blocks until the informers have listed once.
@@ -192,4 +195,33 @@ func (s *KubeStore) WriteLinkStatus(ctx context.Context, namespace, name string,
 	}
 	_, err = ri.UpdateStatus(ctx, u, metav1.UpdateOptions{FieldManager: "anafarg"})
 	return err
+}
+
+func (s *KubeStore) DataSources() []*v1alpha1.DataSource {
+	out := map[string]*v1alpha1.DataSource{}
+	for _, inf := range []cache.SharedIndexInformer{s.sources, s.clusterSources} {
+		for _, o := range inf.GetStore().List() {
+			var d v1alpha1.DataSource
+			if err := convert(o, &d); err != nil {
+				continue
+			}
+			out[(v1alpha1.ObjectRef{Kind: d.Kind, Namespace: d.Namespace, Name: d.Name}).String()] = &d
+		}
+	}
+	return sortedByName(out)
+}
+func (s *KubeStore) DataSource(ref v1alpha1.ObjectRef) (*v1alpha1.DataSource, bool) {
+	inf, key := s.sources, ref.Namespace+"/"+ref.Name
+	if ref.Kind == v1alpha1.KindClusterDataSource {
+		inf, key = s.clusterSources, ref.Name
+	}
+	o, ok, err := inf.GetStore().GetByKey(key)
+	if err != nil || !ok {
+		return nil, false
+	}
+	var d v1alpha1.DataSource
+	if err := convert(o, &d); err != nil {
+		return nil, false
+	}
+	return &d, true
 }

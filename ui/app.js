@@ -2,6 +2,7 @@
 // and public/unlisted display pages. Rendering lives in embed.js.
 import { prometheusQueryURL, Client, DashboardView, PanelView, PANEL_CSS, markerControl, timezoneControl, selectFrame, sortLabelValues } from "./embed.js";
 import { renderBreadcrumbs } from "./navigation.js";
+import { labelHeading, labelValue, labelPreview, multilineLabel, updateLabelDetails, labelSyntax as detectLabelSyntax } from "./label-syntax.js";
 import { mountAlertList, mountAlertPage } from "./alerts.js";
 
 const main = document.getElementById("main");
@@ -68,13 +69,14 @@ function stateFromURL() {
   const q = new URLSearchParams(location.search);
   const vars = new Map();
   for (const [k, v] of q) if (k.startsWith("var-")) vars.set(k.slice(4), [...(vars.get(k.slice(4)) || []), v]);
-  return { range: q.get("range") || "", end: q.get("end") || "", vars };
+  return { range: q.get("range") || "", end: q.get("end") || "", dataset:q.get("dataset")||"", vars };
 }
 
 function stateToURL(state) {
   const q = new URLSearchParams();
   if (state.range) q.set("range", state.range);
   if (state.end) q.set("end", state.end);
+  if (state.dataset) q.set("dataset",state.dataset);
   for (const [k, vs] of state.vars) for (const v of vs) q.append("var-" + k, v);
   // The alert list below the Alerts dashboard keeps its own filters.
   const current = new URLSearchParams(location.search);
@@ -340,17 +342,20 @@ function chartDetail(path, title, fromDashboard) {
   breadcrumb(chartTitle);
   if (fromDashboard) client.get(path.slice(0, path.lastIndexOf("/panels/")) + "/meta").then((meta) => { dashboardTitle = meta.title; breadcrumb(chartTitle); }).catch(() => {});
   const state = stateFromURL();
-  if (!state.range) state.range = fromDashboard ? "6h" : "1h";
+  let recording=null;
   const query = new URLSearchParams(location.search);
   let split = query.get("split") || "auto";
   let stackBy = query.get("stack-by") || "";
   let stateLabel = query.get("filter-label") || "", stateValue = query.get("filter-value") || "";
   const groupHost = el("div", { class: "chart-groups" });
+  const fullLabels = el("div");
+  const labelPreviewHost = el("div", { class: "chart-label-preview", hidden: true });
   let groupPanels = [];
   const updateURL = () => {
     const url = new URL(location.href);
     url.searchParams.set("range", state.range);
     if (state.end) url.searchParams.set("end", state.end); else url.searchParams.delete("end");
+    if(state.dataset)url.searchParams.set("dataset",state.dataset);
     if (split === "auto") url.searchParams.delete("split"); else url.searchParams.set("split", split);
     if (stackBy) url.searchParams.set("stack-by",stackBy); else url.searchParams.delete("stack-by");
     if (filter.value) url.searchParams.set("filter", filter.value); else url.searchParams.delete("filter");
@@ -360,7 +365,9 @@ function chartDetail(path, title, fromDashboard) {
     history.replaceState(null, "", url);
   };
   const params = () => {
-    const out = [["range", state.range], ["split", split]];
+    const out = [["split", split]];
+    if(state.range)out.push(["range",state.range]);
+    if(state.dataset)out.push(["dataset",state.dataset]);
     if (stackBy) out.push(["stack-by",stackBy]);
     if (filter.value) out.push(["filter", filter.value]);
     if (stateLabel && stateValue) out.push(["filter-label",stateLabel],["filter-value",stateValue]);
@@ -393,10 +400,20 @@ function chartDetail(path, title, fromDashboard) {
   });
   const view = new PanelView({
     client, path, height: Math.max(420, Math.min(900, innerHeight-210)), title, onAuth: login, params,
-    onData: ({ frame, details }) => {
+    onData: ({ frame, details, labelSyntax }) => {
+      if(frame.recording){
+        recording=frame.recording;state.dataset=recording.dataset;
+        if(!state.range)state.range=Math.max(1,frame.end-frame.start)+'ms';
+        if(!state.end)state.end=new Date(frame.end).toISOString();
+        if(![...range.options].some(o=>o.value===state.range))range.append(el('option',{value:state.range,text:'Selected recording interval'}));
+        range.value=state.range;fullRecording.hidden=false;updateURL();
+      } else if(!state.range){state.range='1h';range.value=state.range;}
+      filter.hidden=groupSelect.hidden=Boolean(frame.geo);
+
       help.textContent = frame.description || "";
       help.hidden = !help.textContent;
       const groups = details?.groups || [];
+      updateLabelDetails(fullLabels, [frame, ...groups.map(group => group.frame)], labelSyntax);
       const queries = [...new Map([...(frame.queries || []), ...groups.flatMap((group) => group.frame?.queries || [])].map((query) => [query.expr, query])).values()];
       expressions.hidden = !queries.length;
       expressions.replaceChildren(el("h2", { text: "PromQL" }), ...queries.map((query) => {
@@ -410,13 +427,15 @@ function chartDetail(path, title, fromDashboard) {
       labelSelect.replaceChildren(el("option", { value: "", text: "Filter by label" }), ...filters.map((f) => el("option", { value: f.label, text: f.title })));
       labelSelect.value = stateLabel;
       const values = filters.find((f) => f.label === stateLabel)?.values || [];
-      valueSelect.replaceChildren(el("option", { value: "", text: "All values" }), ...sortLabelValues([...new Set([...values, ...(stateValue ? [stateValue] : [])])]).map((value) => el("option", { value, text: value })));
+      valueSelect.replaceChildren(el("option", { value: "", text: "All values" }), ...sortLabelValues([...new Set([...values, ...(stateValue ? [stateValue] : [])])]).map((value) => el("option", { value, text: labelPreview(value) })));
       valueSelect.value = stateValue;
       valueSelect.disabled = !stateLabel;
       const stackLabels = details?.stackLabels || [];
       stackSelect.hidden = !stackLabels.length;
       stackSelect.replaceChildren(el("option",{value:"",text:"Chart default stacking"}), ...stackLabels.filter((label)=>label.count>1).map((label)=>el("option",{value:label.name,text:"Stack by "+label.name+" ("+label.count+")"})));
       stackSelect.value = stackBy;
+      labelPreviewHost.hidden = !stateValue || !(labelSyntax?.[stateLabel] || detectLabelSyntax(stateValue, stateLabel) || multilineLabel(stateValue));
+      labelPreviewHost.replaceChildren(...(labelPreviewHost.hidden ? [] : [labelValue(stateValue, labelSyntax?.[stateLabel], stateLabel)]));
       const selected = details?.split || [];
       const automatic = details?.suggested || [];
       const options = [el("option", { value: "auto", text: "Automatic" + (automatic.length ? " · " + automatic.join(" + ") : " · combined chart") }),
@@ -431,7 +450,7 @@ function chartDetail(path, title, fromDashboard) {
       groupHost.replaceChildren();
       for (const group of details?.groups || []) {
         const panel = new PanelView({ client, path, params: () => [], static: true, height: group.height, title: group.title });
-        groupHost.append(el("section", { class: "chart-group" }, el("h2", { text: group.title }), panel.root));
+        groupHost.append(el("section", { class: "chart-group" }, labelHeading(group, labelSyntax), panel.root));
         panel.show({ ...group, frame: group.frame || selectFrame(frame,group) });
         groupPanels.push(panel);
       }
@@ -440,27 +459,31 @@ function chartDetail(path, title, fromDashboard) {
       if (details?.moreGroups) groupHost.append(el("p", { class: "muted", text: details.moreGroups + " more groups. Filter above or choose another split to examine them." }));
       breadcrumb(frame.title);
       document.title = frame.title + " · Anafarg";
-      const count = frame.lines?.length || frame.meters?.rows?.length || frame.states?.rows?.length || frame.table?.rows?.length || 0;
+      const count = frame.geo?.tracks?.length || frame.lines?.length || frame.meters?.rows?.length || frame.states?.rows?.length || frame.table?.rows?.length || 0;
       status.textContent = count + " series" + (selected.length ? " · " + (details?.groups?.length || 0) + " charts by " + selected.join(" + ") : "") + (frame.limited ? " · " + frame.limited : "") + (frame.warnings?.length ? " · " + frame.warnings.join(" · ") : "");
     },
   });
   const host = document.getElementById("dashboard-controls");
   const range = el("select", { "aria-label": "Time range", onchange: () => {
-    state.range = range.value; state.end = "";
+    state.range = range.value; state.end = recording?new Date(recording.end).toISOString():"";
     updateURL(); view.load();
   } }, ...["15m", "1h", "3h", "6h", "12h", "24h", "7d", "30d", "90d"].map((value) => el("option", { value, text: "Last " + value })));
   if (![...range.options].some((o) => o.value === state.range)) range.append(el("option", { value: state.range, text: state.range }));
-  range.value = state.range;
+  range.value = state.range||'1h';
+  const fullRecording=el('button',{text:'Full recording',hidden:true,onclick:()=>{
+    if(!recording)return;
+    state.range=Math.max(1,recording.end-recording.start)+'ms';state.end=new Date(recording.end).toISOString();updateURL();view.load();
+  }});
   host.hidden = false; host.replaceChildren(markerControl(client));
-  document.getElementById("time-window").replaceChildren(range);
+  document.getElementById("time-window").replaceChildren(range,fullRecording);
   main.replaceChildren(el("div", { class: "page chart-detail-page" }, help,
-    el("div", { class: "chart-data-controls" }, filter, labelSelect, valueSelect, groupSelect, stackSelect, status), view.root, groupHost, expressions));
+    el("div", { class: "chart-data-controls" }, filter, labelSelect, valueSelect, groupSelect, stackSelect, status), labelPreviewHost, view.root, groupHost, fullLabels, expressions));
   view.load();
   let resize;
   new ResizeObserver(() => { clearTimeout(resize); resize = setTimeout(() => {
     if (view.width && Math.abs(view.root.clientWidth-view.width) > 24) view.load();
   }, 250); }).observe(view.root);
-  setInterval(() => !document.hidden && view.load(), 30000);
+  setInterval(() => !recording && !document.hidden && view.load(), 30000);
 }
 
 async function explore() {

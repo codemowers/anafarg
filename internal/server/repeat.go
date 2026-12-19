@@ -128,7 +128,7 @@ func (s *Server) repeatNames(ctx context.Context, v Viewer, t *repeatTemplate, p
 		if err != nil {
 			continue
 		}
-		plan, err := compile.Compile(&compile.Request{Spec: pn.Spec, Catalog: cat, Vars: p.Vars, Scope: v.Scope, Step: StepFor(p.Range, p.Width), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, src, job, metric) }})
+		plan, err := compile.Compile(&compile.Request{Spec: pn.Spec, Catalog: cat, Vars: p.Vars, Scope: v.Scope, Step: StepForMinimum(p.Range, p.Width, src.MinStep), Labels: func(job, metric string) map[string]bool { return s.labelNames(ctx, src, job, metric) }})
 		if err != nil || plan.Enrich == nil {
 			continue
 		}
@@ -217,7 +217,7 @@ func (s *Server) repeatValues(ctx context.Context, v Viewer, t *repeatTemplate, 
 	r := t.Item.Repeat
 	panels := make([]*Panel, 0, len(t.Expanded.Order))
 	if r.Source != nil {
-		ref, err := s.promRef(nil, t.Expanded.Dashboard.Spec.PrometheusRef)
+		ref, err := s.promRef(nil, v1alpha1.SourceReference(t.Expanded.Dashboard.Spec.PrometheusRef, t.Expanded.Dashboard.Spec.DataSourceRef))
 		if err != nil {
 			return nil, err
 		}

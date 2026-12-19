@@ -15,10 +15,10 @@ spec:
     - severity
   colors:
     severity:
-      critical: "#e5484d"
-      warning: "#e8a33d"
-      info: "#38bdf8"
-      none: "#9498a0"
+      critical: '#e5484d'
+      warning: '#e8a33d'
+      info: '#38bdf8'
+      none: '#9498a0'
   variables:
     - label: cluster
       context: cluster
@@ -40,21 +40,162 @@ spec:
       - heading: Critical
       - row:
           children:
-            - chartRef: alerts-critical-states
+            - id: alerts-critical-states
+              chart:
+                title: Critical · Alert states
+                description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
+                metric:
+                  name: ALERTS
+                aggregate:
+                  op: max
+                  by:
+                    - alertname
+                match:
+                  severity: critical
+                details:
+                  splitBy:
+                    - alertname
+                legend:
+                  - alertname
+                  - namespace
+                  - node
+                  - pod
+                  - instance
+                stateOrder:
+                  - firing
+                  - pending
+                  - conflict
+                  - none
               height: 440
-            - chartRef: alerts-critical-durations
+            - id: alerts-critical-durations
+              chart:
+                title: Critical · Active durations
+                description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
+                metric:
+                  name: ALERTS_FOR_STATE
+                aggregate:
+                  op: min
+                  by:
+                    - alertname
+                match:
+                  severity: critical
+                details:
+                  splitBy:
+                    - alertname
+                legend:
+                  - alertname
+                  - namespace
+                  - node
+                  - pod
+                  - instance
               height: 440
       - heading: Warning
       - row:
           children:
-            - chartRef: alerts-warning-states
+            - id: alerts-warning-states
+              chart:
+                title: Warning · Alert states
+                description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
+                metric:
+                  name: ALERTS
+                aggregate:
+                  op: max
+                  by:
+                    - alertname
+                match:
+                  severity: warning
+                details:
+                  splitBy:
+                    - alertname
+                legend:
+                  - alertname
+                  - namespace
+                  - node
+                  - pod
+                  - instance
+                stateOrder:
+                  - firing
+                  - pending
+                  - conflict
+                  - none
               height: 440
-            - chartRef: alerts-warning-durations
+            - id: alerts-warning-durations
+              chart:
+                title: Warning · Active durations
+                description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
+                metric:
+                  name: ALERTS_FOR_STATE
+                aggregate:
+                  op: min
+                  by:
+                    - alertname
+                match:
+                  severity: warning
+                details:
+                  splitBy:
+                    - alertname
+                legend:
+                  - alertname
+                  - namespace
+                  - node
+                  - pod
+                  - instance
               height: 440
       - heading: Other
       - row:
           children:
-            - chartRef: alerts-other-states
+            - id: alerts-other-states
+              chart:
+                title: Other · Alert states
+                description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
+                metric:
+                  name: ALERTS
+                aggregate:
+                  op: max
+                  by:
+                    - alertname
+                match:
+                  severity:
+                    notIn:
+                      - critical
+                      - warning
+                details:
+                  splitBy:
+                    - alertname
+                legend:
+                  - alertname
+                  - namespace
+                  - node
+                  - pod
+                  - instance
+                stateOrder:
+                  - firing
+                  - pending
+                  - conflict
+                  - none
               height: 440
-            - chartRef: alerts-other-durations
+            - id: alerts-other-durations
+              chart:
+                title: Other · Active durations
+                description: Grouped by alert name. Select a chart to inspect history and filters; use the alert list below for rule details and missing inputs.
+                metric:
+                  name: ALERTS_FOR_STATE
+                aggregate:
+                  op: min
+                  by:
+                    - alertname
+                match:
+                  severity:
+                    notIn:
+                      - critical
+                      - warning
+                details:
+                  splitBy:
+                    - alertname
+                legend:
+                  - alertname
+                  - namespace
+                  - node
+                  - pod
+                  - instance
               height: 440

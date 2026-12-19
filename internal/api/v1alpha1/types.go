@@ -36,11 +36,17 @@ const (
 
 // ObjectRef names a namespaced object from a cluster-scoped resource.
 type ObjectRef struct {
-	Namespace string `json:"namespace"`
+	Kind      string `json:"kind,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
 	Name      string `json:"name"`
 }
 
-func (r ObjectRef) String() string { return r.Namespace + "/" + r.Name }
+func (r ObjectRef) String() string {
+	if r.Kind != "" && r.Kind != "Prometheus" {
+		return r.SourcePath()
+	}
+	return r.Namespace + "/" + r.Name
+}
 
 type ClusterChart struct {
 	metav1.TypeMeta   `json:",inline"`
@@ -183,6 +189,11 @@ type DurationValue struct {
 }
 
 type ChartSpec struct {
+	// LabelSyntax selects browser-only syntax highlighting for label values.
+	LabelSyntax       map[string]string    `json:"labelSyntax,omitempty"`
+	Geo               *GeoSource           `json:"geo,omitempty"`
+	Dataset           string               `json:"dataset,omitempty"`
+	DataSourceRef     *ObjectRef           `json:"dataSourceRef,omitempty"`
 	TimeAxis          string               `json:"timeAxis,omitempty"`
 	Duration          *Duration            `json:"duration,omitempty"`
 	Details           *presentation.Detail `json:"details,omitempty"`
@@ -310,6 +321,8 @@ type Layout struct {
 }
 
 type DashboardSpec struct {
+	Dataset       string           `json:"dataset,omitempty"`
+	DataSourceRef *ObjectRef       `json:"dataSourceRef,omitempty"`
 	Title         string           `json:"title,omitempty"`
 	Description   string           `json:"description,omitempty"`
 	PrometheusRef *ObjectRef       `json:"prometheusRef,omitempty"`
@@ -386,6 +399,12 @@ func SortedKeys[V any](m map[string]V) []string {
 // authorization reporting.
 func (c *ChartSpec) Families() []FamilyRef {
 	var out []FamilyRef
+	if c.Geo != nil {
+		out = append(out, c.Geo.Latitude, c.Geo.Longitude)
+		if c.Geo.Altitude != nil {
+			out = append(out, *c.Geo.Altitude)
+		}
+	}
 	switch {
 	case c.Metric != nil:
 		out = append(out, *c.Metric)
@@ -420,6 +439,14 @@ func (c *ChartSpec) Families() []FamilyRef {
 
 // Validate checks local invariants that do not need discovery.
 func (c *ChartSpec) Validate() error {
+	for label, syntax := range c.LabelSyntax {
+		if !regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*$`).MatchString(label) || syntax != "sql" {
+			return fmt.Errorf("labelSyntax requires a valid label name and sql syntax")
+		}
+	}
+	if err := ValidateSourceRefs(c.PrometheusRef, c.DataSourceRef); err != nil {
+		return err
+	}
 	if c.Render == "countdown" && c.Metric == nil {
 		return fmt.Errorf("countdown rendering requires one timestamp metric")
 	}
@@ -438,7 +465,26 @@ func (c *ChartSpec) Validate() error {
 		return fmt.Errorf("details.splitBy takes at most three labels")
 	}
 
+	if c.Geo != nil {
+		if err := c.Geo.Validate(); err != nil {
+			return err
+		}
+		if c.Aggregate != nil || c.Top != nil || c.Then != nil || c.Where != nil || c.Enrich != nil {
+			return fmt.Errorf("coordinate roles require direct gauge samples; aggregate them at ingestion")
+		}
+		if c.Render != "" && c.Render != "map" && c.Render != "map3d" {
+			return fmt.Errorf("coordinate source needs map or map3d rendering")
+		}
+		if c.Render == "map3d" && c.Geo.Altitude == nil {
+			return fmt.Errorf("map3d needs an altitude role")
+		}
+	} else if c.Render == "map" || c.Render == "map3d" {
+		return fmt.Errorf("map rendering needs explicit geo latitude/longitude roles")
+	}
 	sources := 0
+	if c.Geo != nil {
+		sources++
+	}
 	if c.Metric != nil {
 		sources++
 	}
@@ -662,6 +708,9 @@ func (a *Aggregate) validate() error {
 
 // Validate checks dashboard invariants.
 func (d *DashboardSpec) Validate() error {
+	if err := ValidateSourceRefs(d.PrometheusRef, d.DataSourceRef); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, v := range d.Variables {
 		if v.Label == "" {

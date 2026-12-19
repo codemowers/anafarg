@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"sort"
 	"strings"
 	"sync"
@@ -18,11 +19,12 @@ import (
 
 // Job is one scrape job.
 type Job struct {
-	TargetURLs     map[string]string `json:"-"`
-	Name           string            `json:"name"`
-	Monitors       []string          `json:"monitors"`
-	ScrapeInterval time.Duration     `json:"scrapeInterval"`
-	Targets        int               `json:"targets"`
+	SourceRef      *v1alpha1.ObjectRef `json:"sourceRef,omitempty"`
+	TargetURLs     map[string]string   `json:"-"`
+	Name           string              `json:"name"`
+	Monitors       []string            `json:"monitors"`
+	ScrapeInterval time.Duration       `json:"scrapeInterval"`
+	Targets        int                 `json:"targets"`
 	// TenantLabel is the series label that scopes this job by namespace:
 	// the Prometheus resource's spec.enforcedNamespaceLabel, or namespace.
 	// Empty means every viewer may read the job's series (no Kubernetes).
@@ -39,7 +41,9 @@ type Job struct {
 
 // Catalog is one discovery result.
 type Catalog struct {
-	ExternalLabels map[string]string `json:"externalLabels"`
+	ArchiveDatasets []Dataset         `json:"-"`
+	Datasets        []Dataset         `json:"datasets,omitempty"`
+	ExternalLabels  map[string]string `json:"externalLabels"`
 	// NamespaceLabel scopes every job's series by namespace of origin.
 	NamespaceLabel string `json:"namespaceLabel,omitempty"`
 	// NamespaceEnforced is whether the Prometheus enforces that label.
@@ -92,8 +96,14 @@ type Resolver interface {
 
 // Source is one Prometheus with a cached catalog.
 type Source struct {
-	Ref    v1alpha1.ObjectRef
-	Client *prom.Client
+	MinStep      time.Duration
+	Namespace    string
+	configHash   string
+	archive      *v1alpha1.ArchiveSource
+	archiveToken string
+	catalogHTTP  *http.Client
+	Ref          v1alpha1.ObjectRef
+	Client       *prom.Client
 
 	tenancy Tenancy
 	refresh time.Duration
@@ -112,7 +122,7 @@ func (s *Source) Catalog(ctx context.Context) (*Catalog, error) {
 	fresh := cur != nil && time.Since(cur.At) < s.refresh
 	if fresh {
 		s.mu.Unlock()
-		return cur, nil
+		return s.view(ctx, cur)
 	}
 	wait := s.loading
 	if wait == nil {
@@ -122,7 +132,7 @@ func (s *Source) Catalog(ctx context.Context) (*Catalog, error) {
 	}
 	s.mu.Unlock()
 	if cur != nil {
-		return cur, nil
+		return s.view(ctx, cur)
 	}
 	select {
 	case <-wait:
@@ -134,7 +144,10 @@ func (s *Source) Catalog(ctx context.Context) (*Catalog, error) {
 	if s.catalog == nil && s.err == nil {
 		return nil, err
 	}
-	return s.catalog, s.err
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.view(ctx, s.catalog)
 }
 
 // Refresh explicitly waits for discovery, while ordinary callers keep the cached catalog.
@@ -154,7 +167,10 @@ func (s *Source) Refresh(ctx context.Context) (*Catalog, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.catalog, s.err
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.view(ctx, s.catalog)
 }
 
 // Invalidate forces the next Catalog call to refresh.
@@ -173,7 +189,13 @@ func (s *Source) load(done chan struct{}) {
 	if s.tenancy != nil {
 		ten = func(ctx context.Context) (string, bool, error) { return s.tenancy.NamespaceLabel(ctx, s.Ref) }
 	}
-	c, err := Discover(ctx, s.Client, ten)
+	var c *Catalog
+	var err error
+	if s.archive != nil {
+		c, err = s.discoverArchive(ctx)
+	} else {
+		c, err = Discover(ctx, s.Client, ten)
+	}
 	s.mu.Lock()
 	if err != nil {
 		slog.Warn("discovery failed", "prometheus", s.Ref.String(), "error", err)
@@ -381,7 +403,9 @@ func contains(list []string, s string) bool {
 
 // Registry owns one Source per referenced Prometheus.
 type Registry struct {
-	Resolver Resolver
+	DataSources  DataSources
+	SecretReader SecretReader
+	Resolver     Resolver
 	// Tenancy reads namespace labelling from Prometheus resources; nil
 	// without Kubernetes access.
 	Tenancy Tenancy
@@ -394,6 +418,12 @@ type Registry struct {
 
 // Source returns the source for a Prometheus reference.
 func (r *Registry) Source(ctx context.Context, ref v1alpha1.ObjectRef) (*Source, error) {
+	if ref.SourceKind() != "Prometheus" {
+		if ref.Kind != v1alpha1.KindDataSource && ref.Kind != v1alpha1.KindClusterDataSource {
+			return nil, fmt.Errorf("invalid source kind %q", ref.Kind)
+		}
+		return r.dataSource(ctx, ref)
+	}
 	key := ref.String()
 	r.mu.Lock()
 	s, ok := r.sources[key]

@@ -36,6 +36,7 @@ var ErrNotFound = errors.New("not found")
 
 // snapshot is an immutable resource set.
 type snapshot struct {
+	sources      map[string]*v1alpha1.DataSource
 	dashboards   map[string]*v1alpha1.ClusterDashboard
 	charts       map[string]*v1alpha1.ClusterChart
 	clusterLinks map[string]*v1alpha1.ClusterDashboardLink
@@ -190,6 +191,20 @@ func decodeInto(snap *snapshot, data []byte) error {
 			return err
 		}
 		switch {
+		case tm.APIVersion == v1alpha1.Group+"/"+v1alpha1.Version && (tm.Kind == v1alpha1.KindDataSource || tm.Kind == v1alpha1.KindClusterDataSource):
+			var d v1alpha1.DataSource
+			if err := strictDecode(raw, &d); err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+			if err := d.Validate(); err != nil {
+				errs = append(errs, err.Error())
+				continue
+			}
+			if snap.sources == nil {
+				snap.sources = map[string]*v1alpha1.DataSource{}
+			}
+			snap.sources[(v1alpha1.ObjectRef{Kind: d.Kind, Namespace: d.Namespace, Name: d.Name}).String()] = &d
 		case tm.APIVersion == v1alpha1.Group+"/"+v1alpha1.Version && tm.Kind == v1alpha1.KindClusterDashboard:
 			var d v1alpha1.ClusterDashboard
 			if err := strictDecode(raw, &d); err != nil {
@@ -278,4 +293,16 @@ func (s *FileStore) Revision() uint64 {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.rev
+}
+
+func (s *FileStore) DataSources() []*v1alpha1.DataSource {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return sortedByName(s.cur.sources)
+}
+func (s *FileStore) DataSource(ref v1alpha1.ObjectRef) (*v1alpha1.DataSource, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	d, ok := s.cur.sources[ref.String()]
+	return d, ok
 }

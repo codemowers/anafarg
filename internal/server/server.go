@@ -90,10 +90,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/charts/{name}", s.chart)
 	mux.HandleFunc("GET /api/v1/charts", s.listCharts)
 	mux.HandleFunc("GET /api/v1/charts/{name}/{file}", s.chart)
-	mux.HandleFunc("GET /api/v1/prometheus", s.listPrometheus)
-	mux.HandleFunc("GET /api/v1/prometheus/{namespace}/{name}/catalog", s.catalog)
-	mux.HandleFunc("GET /api/v1/prometheus/{namespace}/{name}/explore", s.exploreChart)
-	mux.HandleFunc("GET /api/v1/prometheus/{namespace}/{name}/explore/labels", s.exploreLabels)
+	mux.HandleFunc("GET /api/v1/sources", s.listPrometheus)
+	mux.HandleFunc("GET /api/v1/sources/{kind}/{namespace}/{name}/catalog", s.catalog)
+	mux.HandleFunc("GET /api/v1/sources/{kind}/{namespace}/{name}/explore", s.exploreChart)
+	mux.HandleFunc("GET /api/v1/sources/{kind}/{namespace}/{name}/explore/labels", s.exploreLabels)
 	mux.HandleFunc("OPTIONS /api/v1/", s.preflight)
 	s.displayRoutes(mux)
 	mux.HandleFunc("GET /static/fonts/inter-4.1-regular.ttf", fontHandler(typeface.Regular))
@@ -145,7 +145,9 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
+		// Tile providers require the requesting site's identity, but never need
+		// dashboard paths, share tokens, or query parameters.
+		h.Set("Referrer-Policy", "strict-origin")
 		if strings.HasPrefix(r.URL.Path, "/api/v1/") {
 			if origin := r.Header.Get("Origin"); origin != "" && slices.Contains(s.AllowedOrigins, origin) {
 				h.Set("Access-Control-Allow-Origin", origin)
@@ -155,6 +157,9 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
+		if dataset := r.URL.Query().Get("dataset"); dataset != "" {
+			ctx = catalog.WithDataset(ctx, dataset)
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -206,7 +211,10 @@ func (a *access) cache() string {
 // params reads range, an optional fixed end time, width and variables.
 func (s *Server) params(r *http.Request, d *v1alpha1.ClusterDashboard, width float64) (evalParams, error) {
 	q := r.URL.Query()
-	p := evalParams{Width: width, Now: time.Now()}
+	p := evalParams{Width: width, Now: time.Now(), Dataset: q.Get("dataset"), RangeExplicit: q.Get("range") != ""}
+	if p.Dataset == "" && d != nil {
+		p.Dataset = d.Spec.Dataset
+	}
 	rng := q.Get("range")
 	if rng == "" && d != nil {
 		rng = d.Spec.Time.Range
@@ -226,7 +234,7 @@ func (s *Server) params(r *http.Request, d *v1alpha1.ClusterDashboard, width flo
 		}
 		p.Now = at
 		p.Fixed = true
-		minRange = 15 * time.Second
+		minRange = time.Millisecond
 	}
 	if dur < minRange || dur > s.MaxRange {
 		return p, fmt.Errorf("range must be between %s and %s", humanRange(minRange), humanRange(s.MaxRange))

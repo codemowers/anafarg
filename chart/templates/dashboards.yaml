@@ -1,6 +1,10 @@
-{{- /* Bundled ClusterCharts/ClusterDashboards and ClusterDashboardLinks. */}}
-{{- if .Values.provision.dashboards }}
-{{- range $path, $_ := .Files.Glob "files/{resources,alerts,targets}/*.yaml" }}
+{{- /* Bundled ClusterDashboards and ClusterDashboardLinks. */}}
+{{- range .Values.provision.dashboards }}
+{{- $files := $.Files.Glob (printf "files/%s/*.yaml" .) }}
+{{- if or (eq . "links") (not $files) }}
+{{- fail (printf "provision.dashboards: unknown bundle %q" .) }}
+{{- end }}
+{{- range $path, $_ := $files }}
 ---
 {{ $.Files.Get $path }}
 {{- end }}

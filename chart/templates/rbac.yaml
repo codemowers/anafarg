@@ -15,7 +15,7 @@ rules:
     resources: [namespaces]
     verbs: [list, watch]
   - apiGroups: [anafarg.codemowers.io]
-    resources: [clustercharts, clusterdashboards, clusterdashboardlinks, dashboardlinks]
+    resources: [clustercharts, clusterdashboards, clusterdashboardlinks, dashboardlinks, datasources, clusterdatasources]
     verbs: [get, list, watch]
   # Link status: URL, readiness and forbidden charts.
   - apiGroups: [anafarg.codemowers.io]
@@ -98,3 +98,18 @@ subjects:
     kind: Group
     name: system:authenticated
 {{- end }}
+
+---
+# Namespace view/admin bindings grant discovery of their own DataSources.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "anafarg.name" . }}-datasource-viewer
+  labels:
+    rbac.authorization.k8s.io/aggregate-to-view: "true"
+    rbac.authorization.k8s.io/aggregate-to-edit: "true"
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+  - apiGroups: [anafarg.codemowers.io]
+    resources: [datasources]
+    verbs: [get, list, watch]

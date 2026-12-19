@@ -154,11 +154,10 @@ button:hover, select:hover { background: var(--hover); }
 .nav-time > div { display: flex; align-items: center; }
 .nav-controls[hidden] { display: none; }
 .nav-controls:not(:has(> :not([hidden]))) { display: none; }
-.nav-controls select { max-width: 200px; }
+.nav-controls select { flex-shrink: 0; max-width: calc(100vw - 64px); }
+.nav-controls label { flex-wrap: wrap; max-width: 100%; }
 .nav-controls .status { white-space: nowrap; }
-@media (max-width: 1000px) {
-  .nav-controls select { max-width: 140px; }
-}
+
 
 
 .x-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; align-items: center; }
@@ -317,3 +316,11 @@ details.alert-group > summary { color: var(--text); }
 .x-instance-filter > button { border: 0; min-height: 24px; padding: 2px 6px; }
 .chart-query-link { color: inherit; text-decoration: underline; text-underline-offset: .15em; }
 .chart-query-link:hover { color: var(--accent); }
+
+/* Label syntax is a browser detail view; exported charts preserve plain text. */
+.chart-label-code { margin: 0 0 10px; padding: 10px 12px; min-height: 4em; max-height: 24em; resize: vertical; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--secondary, #f3f5f7); border-radius: 4px; font: 12px/1.6 "JetBrains Mono", ui-monospace, monospace; }
+.chart-label-code .sql-keyword { color: light-dark(#7c3aad, #c4a0ee); font-weight: 500; }
+.chart-label-code .sql-string { color: light-dark(#177642, #83dba1); }
+.chart-label-code .sql-identifier { color: light-dark(#1d648e, #8fcdec); }
+.chart-label-code .sql-number, .chart-label-code .sql-parameter { color: light-dark(#a45312, #f4bc80); }
+.chart-label-code .sql-comment { color: var(--muted, #777); font-style: italic; }

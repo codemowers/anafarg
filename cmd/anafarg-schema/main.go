@@ -73,7 +73,7 @@ func syncSchema(schema object, t reflect.Type, depth int) {
 		}
 		if t.Name() == "ChartSpec" {
 			if depth == 0 {
-				schema["x-kubernetes-validations"] = []any{object{"rule": "[has(self.metric), has(self.series), has(self.combine), has(self.meters)].filter(x, x).size() == 1", "message": "a chart needs exactly one source"}}
+				schema["x-kubernetes-validations"] = []any{object{"rule": "[has(self.metric), has(self.series), has(self.combine), has(self.meters), has(self.geo)].filter(x, x).size() == 1", "message": "a chart needs exactly one source"}}
 			} else {
 				delete(schema, "x-kubernetes-validations")
 			}
@@ -84,6 +84,12 @@ func syncSchema(schema object, t reflect.Type, depth int) {
 			job := obj(props, "job")
 			delete(job, "default")
 			job["pattern"] = `^([^*].*|\*.+)?$`
+		}
+		if t == reflect.TypeOf(api.PrometheusSource{}) {
+			schema["x-kubernetes-validations"] = []any{object{"rule": "has(self.url) != has(self.ref)", "message": "choose exactly one query URL or Prometheus ref"}}
+		}
+		if t == reflect.TypeOf(api.SourceTenancy{}) {
+			obj(obj(schema, "properties"), "namespaceLabel")["pattern"] = "^[a-zA-Z_][a-zA-Z0-9_]*$"
 		}
 	case reflect.Slice:
 		schema["type"] = "array"
@@ -128,6 +134,7 @@ func main() {
 	out.WriteString("# Code generated from internal/api/v1alpha1 Go types. Run make generate-schema.\n")
 	encoder := yaml.NewEncoder(&out)
 	encoder.SetIndent(2)
+	byName := map[string]object{}
 	for {
 		var resource object
 		err = decoder.Decode(&resource)
@@ -137,19 +144,28 @@ func main() {
 		if err != nil {
 			panic(err)
 		}
-		spec := obj(resource, "spec")
-		name := obj(resource, "metadata")["name"]
-		var typ reflect.Type
-		switch name {
-		case "clustercharts.anafarg.codemowers.io":
-			typ = reflect.TypeOf(api.ChartSpec{})
-		case "clusterdashboards.anafarg.codemowers.io":
-			typ = reflect.TypeOf(api.DashboardSpec{})
-		case "clusterdashboardlinks.anafarg.codemowers.io", "dashboardlinks.anafarg.codemowers.io":
-			typ = reflect.TypeOf(api.LinkSpec{})
-		default:
-			panic("unknown CRD")
+		byName[obj(resource, "metadata")["name"].(string)] = resource
+	}
+	definitions := []struct {
+		kind, plural, scope string
+		typ                 reflect.Type
+	}{
+		{"ClusterChart", "clustercharts", "Cluster", reflect.TypeOf(api.ChartSpec{})},
+		{"ClusterDashboard", "clusterdashboards", "Cluster", reflect.TypeOf(api.DashboardSpec{})},
+		{"ClusterDashboardLink", "clusterdashboardlinks", "Cluster", reflect.TypeOf(api.LinkSpec{})},
+		{"DashboardLink", "dashboardlinks", "Namespaced", reflect.TypeOf(api.LinkSpec{})},
+		{"DataSource", "datasources", "Namespaced", reflect.TypeOf(api.DataSourceSpec{})},
+		{"ClusterDataSource", "clusterdatasources", "Cluster", reflect.TypeOf(api.DataSourceSpec{})},
+	}
+	for _, definition := range definitions {
+		name := definition.plural + "." + api.Group
+		resource := byName[name]
+		if resource == nil {
+			resource = newCRD(definition.kind, definition.plural, definition.scope)
 		}
+		spec := obj(resource, "spec")
+		spec["scope"] = definition.scope
+		typ := definition.typ
 		versions := spec["versions"].([]any)
 		for _, version := range versions {
 			v := version.(map[string]any)
@@ -209,4 +225,11 @@ func main() {
 	if failed {
 		os.Exit(1)
 	}
+}
+
+func newCRD(kind, plural, scope string) object {
+	properties := object{"apiVersion": object{"type": "string"}, "kind": object{"type": "string"}, "metadata": object{"type": "object"}, "spec": object{"type": "object"}}
+	version := object{"name": api.Version, "served": true, "storage": true, "schema": object{"openAPIV3Schema": object{"type": "object", "properties": properties, "required": []string{"spec"}}}}
+	spec := object{"group": api.Group, "names": object{"kind": kind, "listKind": kind + "List", "plural": plural, "singular": strings.ToLower(kind)}, "scope": scope, "versions": []any{version}}
+	return object{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition", "metadata": object{"name": plural + "." + api.Group}, "spec": spec}
 }

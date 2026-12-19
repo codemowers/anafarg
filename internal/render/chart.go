@@ -157,6 +157,9 @@ func DrawFrame(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 		return Geometry{}
 	}
 	switch {
+	case fr.Geo != nil:
+		drawGeo(c, fr, bx, by, bw, bh, o)
+		return Geometry{}
 	case fr.Kind == "countdown":
 		drawCountdown(c, fr, bx, by, bw, bh, o)
 		return Geometry{}
