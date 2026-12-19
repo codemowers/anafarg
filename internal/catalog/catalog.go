@@ -335,6 +335,7 @@ func Discover(ctx context.Context, client *prom.Client, tenancy func(context.Con
 		}
 		c.Families[job] = fams
 	}
+	dedupeHelpTitles(c.Families)
 	for _, s := range smart {
 		job, attr := s.Labels["job"], s.Labels["name"]
 		if job == "" || attr == "" || c.Families[job] == nil {

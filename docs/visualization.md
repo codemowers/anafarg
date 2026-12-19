@@ -264,8 +264,19 @@ Explore exports a combined view as a `ClusterChart`. A split view exports a `Clu
 Namespaced Chart and Dashboard kinds and tenant-run Prometheus integration are planned. Routes and authorization remain shaped to accommodate them, but only the cluster chart/dashboard kinds described above are implemented. Information-metric join suggestions and direct administrator saving from Explore remain planned; typed declarative enrichment is already implemented.
 
 
+A chart without a `title` is named from its metric's HELP when that reads as a
+name: leading `[ALPHA]`-style tags and deprecation notes, counting openings
+("Number of", "Total number of", "The") and units ("in seconds", "(in bytes)")
+are removed, and the first sentence is kept. A sentence ends at `.`, `!` or `?`
+followed by a space and a capital or parenthesis, or at `; `; a period without
+a following space (`runtime.AddCleanup`, `1.34.0`) or after `e.g.`, `i.e.`,
+`etc.` or `vs.` does not end it. The name-based title is used instead when the
+result exceeds 56 characters, contains an underscore, restates a procfs or
+netstat field, or is shared by different families of the same source.
+
 Metric help appears immediately beneath the title, limited to one ellipsized line
-on compact charts. Chart details show the complete description (falling back to
+on compact charts; under a HELP-derived title it shows the rest of the HELP, or
+the metric name when nothing remains. Chart details show the complete description (falling back to
 Prometheus HELP) and list all distinct authorized PromQL expressions beneath the
 chart, including info joins and explicit split queries. Query text remains
 available on upstream query failures. With a configured external Prometheus URL,

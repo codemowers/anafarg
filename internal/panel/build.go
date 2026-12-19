@@ -79,6 +79,10 @@ func Build(in *Input) *frame.Frame {
 	f.Description = strings.TrimSpace(in.Spec.Description)
 	if f.Description == "" && p.Family != nil {
 		f.Description = strings.TrimSpace(p.Family.Help)
+		// A title taken from HELP must not be repeated beneath itself.
+		if strings.TrimSpace(in.Spec.Title) == "" && p.Family.Title != "" && p.Title == p.Family.Title && p.Family.Detail != "" {
+			f.Description = p.Family.Detail
+		}
 	}
 	f.Bands = append([]v1alpha1.Band(nil), in.Spec.Bands...)
 	if len(f.Bands) == 0 && p.Family != nil {

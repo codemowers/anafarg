@@ -496,7 +496,7 @@ export class Explorer {
     const heading = this.metricHeading(f, open, value);
     if (external) heading.append(external);
     const card = el("article", { class: "x-preview" }, heading,
-      f.help ? el("p", { class: "muted x-preview-help", text: f.help, title: f.help }) : null,
+      f.detail ? el("p", { class: "muted x-preview-help", text: f.detail, title: f.help || f.detail }) : null,
       this.s.job !== f.job ? el("p", { class: "muted", text: f.job }) : null);
     if (f.type === "unsupported") {
       card.append(el("p", { class: "status stale", text: f.reason || "No automatic chart available." }));
@@ -715,7 +715,7 @@ export class Explorer {
     });
     this.splitParent = this.views.at(-1);
     return el("div", {}, heading,
-      family.help ? el("p", { class: "muted", text: family.help }) : null,
+      family.detail ? el("p", { class: "muted", text: family.detail }) : null,
       el("div", { class: "x-explore-controls" }, this.filters(family.name), modes),
       el("div", { class: "x-split-charts" }, el("section", {}, firstTitle, big), groups), note,
       diagnostic.root,

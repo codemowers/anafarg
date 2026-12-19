@@ -27,18 +27,21 @@ type StateDef struct {
 
 // Family is one discovered metric family and its fixed chart.
 type Family struct {
-	MeanAvailable bool    `json:"meanAvailable"`
-	Untyped       bool    `json:"untyped,omitempty"`
-	Job           string  `json:"job"`
-	Name          string  `json:"name"`
-	Kind          string  `json:"type"`
-	Unit          string  `json:"unit,omitempty"`
-	Help          string  `json:"help,omitempty"`
-	Title         string  `json:"title,omitempty"`
-	Basis         string  `json:"basis,omitempty"`
-	Reason        string  `json:"reason,omitempty"`
-	Encoding      string  `json:"encoding,omitempty"`
-	Scale         float64 `json:"scale,omitempty"`
+	MeanAvailable bool   `json:"meanAvailable"`
+	Untyped       bool   `json:"untyped,omitempty"`
+	Job           string `json:"job"`
+	Name          string `json:"name"`
+	Kind          string `json:"type"`
+	Unit          string `json:"unit,omitempty"`
+	Help          string `json:"help,omitempty"`
+	Title         string `json:"title,omitempty"`
+	// Detail is the line shown beneath Title: the HELP after a title taken
+	// from it (or the metric name when nothing remains), otherwise all HELP.
+	Detail   string  `json:"detail,omitempty"`
+	Basis    string  `json:"basis,omitempty"`
+	Reason   string  `json:"reason,omitempty"`
+	Encoding string  `json:"encoding,omitempty"`
+	Scale    float64 `json:"scale,omitempty"`
 	// Timestamp gauges render as relative age.
 	Timestamp bool `json:"timestamp,omitempty"`
 	// Runtime timestamps identify a boot or process lifetime.
@@ -50,8 +53,11 @@ type Family struct {
 	// StateLabel names the one-hot label of a state family.
 	StateLabel string `json:"stateLabel,omitempty"`
 	// QueryName is the metric actually selected, when Name is a split view.
-	QueryName   string            `json:"queryName,omitempty"`
-	FixedLabels map[string]string `json:"fixedLabels,omitempty"`
+	QueryName        string              `json:"queryName,omitempty"`
+	FixedLabels      map[string]string   `json:"fixedLabels,omitempty"`
+	ArchiveSelectors []map[string]string `json:"-"`
+
+	helpTitle bool
 }
 
 // Metric returns the metric name to select.
@@ -250,8 +256,16 @@ func Infer(job, name string, names map[string]bool, metadata map[string][]prom.M
 	if s, ok := knownScales[name]; ok {
 		f.Scale, f.Unit, f.Title = s.factor, s.unit, s.title
 	}
+	f.Detail = CleanHelp(f.Help)
 	if f.Title == "" {
-		f.Title = HumanTitle(name, f.Unit)
+		if title, rest, ok := HelpTitle(f.Help); ok {
+			f.Title, f.Detail, f.helpTitle = title, rest, true
+			if f.Detail == "" {
+				f.Detail = name
+			}
+		} else {
+			f.Title = HumanTitle(name, f.Unit)
+		}
 	}
 	return f
 }
