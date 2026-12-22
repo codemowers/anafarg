@@ -110,10 +110,10 @@ func drawLines(c Canvas, fr *frame.Frame, x, y, w, h float64, o Options) Geometr
 		hi = lo + math.Max(1, math.Abs(lo)*0.1)
 	}
 
-	// Legend below the plot, unless a single series (value is in the header).
+	// Legend below the plot, unless a single ungrouped series (value is in the header).
 	var items []legendItem
 	names := legendNames(raw, fr.ExplicitLegend)
-	if len(raw) > 1 || fr.ExplicitLegend {
+	if len(raw) > 1 || fr.ExplicitLegend || soleGroup(raw) != "" {
 		for i, l := range raw {
 			v := ""
 			if last, ok := l.Last(); ok {

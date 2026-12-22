@@ -7,6 +7,23 @@ import (
 	"github.com/codemowers/anafarg/internal/labelpolicy"
 )
 
+// soleGroup returns the group all entity series belong to, if there is only
+// one. Compaction would drop it as shared, leaving the chart unidentified.
+func soleGroup(lines []frame.Line) string {
+	sole := ""
+	for _, line := range lines {
+		if line.IsReference() || line.Synthetic != "" {
+			continue
+		}
+		group := line.Group()
+		if group == "" || (sole != "" && group != sole) {
+			return ""
+		}
+		sole = group
+	}
+	return sole
+}
+
 // Legend labels retain only what distinguishes the series in this view.
 // Full names and labels remain in the frame and tooltip data.
 func legendNames(lines []frame.Line, explicit bool) []string {
@@ -56,6 +73,7 @@ func legendNames(lines []frame.Line, explicit bool) []string {
 	for _, v := range shared {
 		values[v] = true
 	}
+	group := soleGroup(lines)
 	names := make([]string, len(lines))
 	for i, line := range lines {
 		var parts []string
@@ -70,6 +88,13 @@ func legendNames(lines []frame.Line, explicit bool) []string {
 			}
 		}
 		names[i] = strings.Join(parts, " · ")
+		if group != "" && !line.IsReference() && line.Synthetic == "" {
+			if names[i] == "" {
+				names[i] = group
+			} else if names[i] != group {
+				names[i] += " · " + group
+			}
+		}
 		if names[i] == "" {
 			names[i] = "Series"
 		}

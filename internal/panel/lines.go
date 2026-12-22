@@ -43,7 +43,7 @@ func buildLines(in *Input, f *frame.Frame) {
 					pts[k].V = -pts[k].V
 				}
 			}
-			raw = append(raw, frame.Line{Key: fmt.Sprintf("%d:%s", qi, s.Labels.Key()), Labels: labels, Source: qi, BaseName: query.Legend, Role: query.Role, Dashed: query.Dashed, Fill: query.Fill, Points: pts})
+			raw = append(raw, frame.Line{Key: fmt.Sprintf("%d:%s", qi, s.Labels.Key()), Labels: labels, Source: qi, BaseName: query.Legend, Role: query.Role, Dashed: query.Dashed, Fill: query.Fill, GroupBy: query.GroupBy, Points: pts})
 			color := query.Color
 			if color == "" && query.Role.Palette() != "" {
 				var identity []string
@@ -80,6 +80,12 @@ func buildLines(in *Input, f *frame.Frame) {
 			fallback = in.Plan.Queries[qi].Legend
 		}
 		ns := names(subsets, in.Job, in.Spec.Legend, fallback)
+		// A lone series still says which group it is.
+		if len(idx) == 1 && len(in.Spec.Legend) == 0 {
+			if group := raw[idx[0]].Group(); group != "" {
+				ns[0] = group
+			}
+		}
 		for j, i := range idx {
 			name := ns[j]
 			if multiQuery && name != fallback {

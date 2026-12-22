@@ -261,6 +261,7 @@ func (s *Server) panelResult(r *http.Request, f *frame.Frame, width, height floa
 				selection := groups[key]
 				group := f.Select(selection.indices)
 				group.Title = selection.title
+				group.HideGroups(keys)
 				gh := detailHeight(group, width, 280)
 				svg, geom := render.FrameSVG(group, width, gh, opts, fmt.Sprintf("%sg%d", prefix, i))
 				details.Groups = append(details.Groups, panelGroup{Labels: selection.labels, ID: key, Title: group.Title, SVG: string(svg), Geometry: geom, Height: gh, Entities: selection.indices, Display: group.Display})

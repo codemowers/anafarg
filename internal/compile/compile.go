@@ -94,6 +94,8 @@ type Query struct {
 	Legend string `json:"legend,omitempty"`
 	Color  string `json:"color,omitempty"`
 	Dashed bool   `json:"dashed,omitempty"`
+	// GroupBy lists the labels the final aggregation keeps.
+	GroupBy []string `json:"groupBy,omitempty"`
 	// Kind of the source family (rate, line, ...).
 	Kind string `json:"kind"`
 	// Meter and Role place a meters query: role used, free or capacity.
@@ -101,6 +103,17 @@ type Query struct {
 	MeterPart string `json:"meterPart,omitempty"`
 	// Unit of a meter's values.
 	Unit string `json:"unit,omitempty"`
+}
+
+// groupBy returns the labels kept by the last aggregation that applies.
+func groupBy(agg, then *v1alpha1.Aggregate) []string {
+	if then != nil {
+		return then.By
+	}
+	if agg != nil {
+		return agg.By
+	}
+	return nil
 }
 
 // KindMeters is the plan kind of a meters chart.
@@ -702,7 +715,7 @@ func Compile(req *Request) (*Plan, error) {
 		if err != nil {
 			return nil, err
 		}
-		p.Queries = []Query{{Expr: expr, Kind: kind}}
+		p.Queries = []Query{{Expr: expr, Kind: kind, GroupBy: groupBy(spec.Aggregate, spec.Then)}}
 	case len(spec.Series) > 0:
 		for _, s := range spec.Series {
 			where := spec.Where
@@ -755,7 +768,7 @@ func Compile(req *Request) (*Plan, error) {
 			if s.Dashed != nil {
 				dashed = *s.Dashed
 			}
-			p.Queries = append(p.Queries, Query{Expr: expr, Legend: legend, Color: s.Color, Role: s.Role, Fill: fill, Dashed: dashed, Kind: kind})
+			p.Queries = append(p.Queries, Query{Expr: expr, Legend: legend, Color: s.Color, Role: s.Role, Fill: fill, Dashed: dashed, Kind: kind, GroupBy: groupBy(agg, spec.Then)})
 			if p.Family == nil {
 				p.Family, p.Kind, p.Unit = f, catalog.KindLine, f.Unit
 				if kind == catalog.KindRate {
@@ -814,7 +827,7 @@ func Compile(req *Request) (*Plan, error) {
 				return nil, err
 			}
 		}
-		p.Queries = []Query{{Expr: expr, Kind: p.Kind}}
+		p.Queries = []Query{{Expr: expr, Kind: p.Kind, GroupBy: groupBy(spec.Aggregate, spec.Then)}}
 		if p.Title == "" {
 			p.Title = spec.Combine.Of[0].Name + " " + spec.Combine.Op
 		}

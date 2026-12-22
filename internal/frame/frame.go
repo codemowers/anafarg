@@ -9,6 +9,8 @@ import (
 	"github.com/codemowers/anafarg/internal/presentation"
 	"hash/fnv"
 	"math"
+	"slices"
+	"strings"
 )
 
 // Point is one sample; T is milliseconds since the epoch.
@@ -26,13 +28,44 @@ type Line struct {
 	Key       string            `json:"key"`
 	Name      string            `json:"name"`
 	Labels    map[string]string `json:"labels,omitempty"`
-	Color     string            `json:"color"`
-	Dashed    bool              `json:"dashed,omitempty"`
-	Points    []Point           `json:"points"`
+	// GroupBy lists the chart's grouping labels, unless a heading names them.
+	GroupBy []string `json:"groupBy,omitempty"`
+	Color   string   `json:"color"`
+	Dashed  bool     `json:"dashed,omitempty"`
+	Points  []Point  `json:"points"`
 }
 
 func (l Line) IsReference() bool { return l.Role.Reference() }
-func (l Line) Mirrored() bool    { return l.Role.Mirrored() }
+
+// Group joins the values of the labels the chart groups by.
+func (l Line) Group() string {
+	var parts []string
+	for _, label := range l.GroupBy {
+		if v := l.Labels[label]; v != "" {
+			parts = append(parts, v)
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// HideGroups drops grouping labels that a subsection heading already names.
+// Lines are copied, since selections may share them with other frames.
+func (f *Frame) HideGroups(headed []string) {
+	lines := append([]Line(nil), f.Lines...)
+	for i := range lines {
+		var kept []string
+		for _, label := range lines[i].GroupBy {
+			if !slices.Contains(headed, label) {
+				kept = append(kept, label)
+			}
+		}
+		lines[i].GroupBy = kept
+	}
+	f.Lines = lines
+	f.ResolvePresentation()
+}
+
+func (l Line) Mirrored() bool { return l.Role.Mirrored() }
 
 // Last returns the last finite value.
 func (l *Line) Last() (float64, bool) {

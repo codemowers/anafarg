@@ -241,6 +241,7 @@ func (s *Server) chartDetailResult(r *http.Request, v Viewer, spec *v1alpha1.Cha
 			}
 			bound.Vars[split] = []string{value}
 			fr := s.EvalChart(ctx, v, fmt.Sprintf("%sg%d", f.ID, i), spec, ref, style, bound)
+			fr.HideGroups([]string{split})
 			fr.Title = split + "=" + value
 			if split == "instance" && fr.Heatmap != nil && len(fr.Heatmap.LabelSets) == 1 {
 				labels := fr.Heatmap.LabelSets[0]
